@@ -48,10 +48,36 @@ function state(n:HTMLElement,s:Session) {
 function scope(s:Session) {
   return s.chatType==='independent' ? '独立会话' : s.chatType==='p2p' ? '私聊' : s.chatType==='group' ? '群聊' : ''
 }
-let running=true
-const tabs=[button('running'),button('stopped')]
+let tabIndex=0
+const tabs=[button('running'),button('stopped'),button('completed')]
+const statusTab=(s:Session)=>s.completed?2:s.alive?0:1
+function icon(path:string){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+  svg.setAttribute('viewBox','0 0 24 24')
+  svg.setAttribute('aria-hidden','true')
+  const line=document.createElementNS(svg.namespaceURI,'path')
+  line.setAttribute('d',path)
+  svg.append(line)
+  return svg
+}
+const changing=new Set<string>()
+async function complete(s:Session){
+  if(changing.has(s.id))return
+  changing.add(s.id)
+  el('row-error').hidden=true
+  const {id,binding}=s
+  try{
+    const result=await orca.plugin.request('complete',{id,binding,completed:!s.completed})
+    const current=sessions.find(row=>row.id===id && row.binding===binding)
+    if(current)current.completed=result.completed
+    list()
+  }catch(e){
+    el('row-error').textContent=reason(e)
+    el('row-error').hidden=false
+  }finally{changing.delete(id)}
+}
 function switchTab(index:number) {
-  running=index===0
+  tabIndex=index
   tabs.forEach((tab,i)=>{
     tab.setAttribute('aria-selected',String(i===index))
     tab.tabIndex=i===index?0:-1
@@ -65,7 +91,7 @@ tabs.forEach((tab,index)=>{
   tab.onkeydown=e=>{
     if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return
     e.preventDefault()
-    const next=e.key==='Home'?0:e.key==='End'?1:1-index
+    const next=e.key==='Home'?0:e.key==='End'?tabs.length-1:(index+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length
     switchTab(next)
     tabs[next].focus()
   }
@@ -101,13 +127,15 @@ function list() {
   lastQuery=term
   const folded = term ? searchCollapsed : collapsed
   const matches = sessions.filter(s=>[s.title,s.bot,s.cli,s.id].join(' ').toLowerCase().includes(term))
-  const online=matches.filter(s=>s.alive).length
-  el('onCount').textContent=String(online)
-  el('offCount').textContent=String(matches.length-online)
-  const filtered=matches.filter(s=>s.alive===running)
+  const counts=[0,0,0]
+  for(const s of matches)counts[statusTab(s)]++
+  el('onCount').textContent=String(counts[0])
+  el('offCount').textContent=String(counts[1])
+  el('doneCount').textContent=String(counts[2])
+  const filtered=matches.filter(s=>statusTab(s)===tabIndex)
   const rows = el('rows')
   const fragment = document.createDocumentFragment()
-  if (!filtered.length) fragment.append(node('div','center',term ? '未找到匹配的会话' : issue ? '暂时无法读取会话' : running ? '暂无运行中的会话' : '暂无未运行的会话'))
+  if (!filtered.length) fragment.append(node('div','center',term ? '未找到匹配的会话' : issue ? '暂时无法读取会话' : ['暂无运行中的会话','暂无未运行的会话','暂无已完成的会话'][tabIndex]))
   const groups = new Map<string,Session[]>()
   for (const s of filtered) {
     const key=s.botKey || s.bot
@@ -119,7 +147,7 @@ function list() {
     const group=node('section','bot-group')
     const toggle=node('button','bot-heading')
     const name=items[0].bot || 'BotMux'
-    const foldKey=String(running)+':'+key
+    const foldKey=String(tabIndex)+':'+key
     const expanded=!folded.has(foldKey)
     toggle.setAttribute('aria-expanded',String(expanded))
     toggle.dataset.focusKey='bot:'+key
@@ -128,7 +156,9 @@ function list() {
     group.style.setProperty('--tone',botColors.get(key)!)
     const avatar=botAvatar(key,name)
     const count=node('small','',items.length+' 个会话')
-    toggle.append(avatar,node('strong','grow clip',name),count,node('span','arrow'))
+    const arrow=icon('M9 6l6 6-6 6')
+    arrow.classList.add('arrow')
+    toggle.append(avatar,node('strong','grow clip',name),count,arrow)
     toggle.onclick=()=>{
       if (expanded) folded.add(foldKey)
       else folded.delete(foldKey)
@@ -137,7 +167,8 @@ function list() {
     const bar=node('div','group-bar')
     bar.append(toggle)
     if(items[0].botKey){
-      const create=node('button','new-session icon','+')
+      const create=node('button','new-session icon')
+      create.append(icon('M4 12h16M12 4v16'))
       create.dataset.focusKey='create:'+key
       create.title='为 '+name+' 新建会话'
       create.setAttribute('aria-label',create.title)
@@ -160,7 +191,21 @@ function list() {
       state(badge,s)
       row.append(content,badge)
       row.onclick = () => openSession(s)
-      group.append(row)
+      const line=node('div','session-line')
+      const actions=node('div','row-actions')
+      const action=(cls:string,label:string,path:string,run:()=>void)=>{
+        const b=node('button','icon '+cls)
+        b.dataset.focusKey=cls+':'+s.id
+        b.title=label
+        b.setAttribute('aria-label',label+' · '+s.title)
+        b.append(icon(path))
+        b.onclick=run
+        actions.append(b)
+      }
+      action('edit','编辑会话标题','M4 20l4-1L21 6a2.8 2.8 0 0 0-4-4L4 15zM15 5l4 4',()=>manage(s,false))
+      action('finish',s.completed?'恢复会话':'标记为已完成',s.completed?'M4 5v6h6M4 11a8 8 0 1 1 2 7':'M4 12l5 5L20 6',()=>void complete(s))
+      line.append(row,actions)
+      group.append(line)
     }
   }
   rows.replaceChildren(fragment)
@@ -446,8 +491,8 @@ function manage(session:Session, creating:boolean) {
         if(created){
           dialog.close()
           search.value=''
-          collapsed.delete(String(created.alive)+':'+botKey)
-          switchTab(created.alive?0:1)
+          collapsed.delete(String(statusTab(created))+':'+botKey)
+          switchTab(statusTab(created))
           openSession(created,Date.now()+65000)
           return
         }

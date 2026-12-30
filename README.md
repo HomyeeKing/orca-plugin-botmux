@@ -10,15 +10,16 @@ Find BotMux conversations by bot or status and continue a live Codex session fro
 
 ## Features
 
-- [x] Start a **Feishu session** (default) in a new private topic with the selected bot.
-- [x] Start an **independent session** with separate context and no Feishu delivery.
-- [x] Rename a BotMux session without changing the Feishu chat or topic title.
-- [x] Discover new Feishu sessions automatically on the connected BotMux host.
-- [x] Search by bot or title, collapse bot groups, and filter by running status.
-- [x] Show Feishu bot avatars and live session status.
-- [x] Read Markdown and code blocks, load older messages, and continue the original Codex conversation.
-- [x] Optionally sync follow-up prompts to Feishu and verify reply delivery.
-- [x] Connect to local BotMux or a remote host over SSH.
+✅ Start a **Feishu session** (default) in a new private topic with the selected bot.<br>
+✅ Start an **independent session** with separate context and no Feishu delivery.<br>
+✅ Rename a BotMux session without changing the Feishu chat or topic title.<br>
+✅ Mark sessions as completed and restore them without stopping the agent.<br>
+✅ Discover new Feishu sessions automatically on the connected BotMux host.<br>
+✅ Search by bot or title, collapse bot groups, and filter by running status.<br>
+✅ Show Feishu bot avatars and live session status.<br>
+✅ Read Markdown and code blocks, load older messages, and continue the original Codex conversation.<br>
+✅ Optionally sync follow-up prompts to Feishu and verify reply delivery.<br>
+✅ Connect to local BotMux or a remote host over SSH.
 
 ## Install
 
@@ -54,9 +55,11 @@ Click the robot icon in the right sidebar. Select a session and press **Enter** 
 
 Click **+** beside a bot, choose a session type, and send the first message. Feishu mode posts that message in a new topic and requires one identifiable private chat with the bot. Choose independent mode to keep the conversation out of Feishu.
 
-Use the pencil in the chat header to rename a session. The list refreshes every three seconds while the panel is visible. A reply in an existing Feishu topic stays in that session.
+Hover over a session and click the pencil to rename it, or click **✓** to move it to **Completed**. Use the restore arrow there to return it to its current status tab. Completion is saved locally and leaves the agent running.
 
-### Running / Not running
+The list refreshes every three seconds while the panel is visible. A reply in an existing Feishu topic stays in that session.
+
+### Session tabs
 
 **Running** opens by default and includes idle agents. Switch to **Not running** to find inactive sessions. Click a bot’s name to collapse or expand its group.
 

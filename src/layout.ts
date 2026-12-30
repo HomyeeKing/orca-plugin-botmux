@@ -21,6 +21,7 @@ strong{font-weight:600;font-size:14px}
 .icon,.avatar{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:9px}
 #logo{background:#76dfbe;color:#102920}
 #logo svg{width:20px;height:20px}
+#row-error{padding:6px 14px;color:var(--warning);font-size:12px}
 #error,#feedback{overflow-wrap:anywhere;max-height:6em;overflow:auto;color:var(--warning);font-size:12px}
 #error:not(:empty){padding:8px 14px;background:var(--soft)}
 #list,#detail{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -29,27 +30,40 @@ label:focus-within,.editor:focus-within{border-color:var(--accent)}
 input{color:var(--ink);width:100%}
 .tools{justify-content:space-between;margin:13px 15px 5px;font-weight:500;font-variant-numeric:tabular-nums}
 #rows,#history{flex:1;overflow:auto;overscroll-behavior:contain;padding:0 7px 10px;min-height:0}
-.tabs{display:flex;margin:10px 13px 5px;border-bottom:1px solid var(--line);gap:10px}
-.tabs button{display:flex;align-items:center;justify-content:center;gap:7px;flex:1;color:var(--muted);padding:6px 0 9px;border-bottom:2px solid transparent;font-weight:500}
+.tabs{display:flex;margin:10px 13px 5px;border-bottom:1px solid var(--line);gap:4px}
+.tabs button{display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;flex:1;color:var(--muted);padding:6px 0 9px;border-bottom:2px solid transparent;font-weight:500}
 .tabs button[aria-selected=true]{color:var(--accent);border-color:currentColor}
 .tabs span{font-size:11px;font-variant-numeric:tabular-nums;border-radius:10px;background:color-mix(in srgb,currentColor 10%,transparent);padding:0 6px}
 .bot-group{margin-top:6px}
 .group-bar{display:flex;align-items:center;gap:2px;padding-right:4px;border-radius:9px;background:color-mix(in srgb,var(--tone) 7%,transparent)}
 .bot-heading{display:flex;align-items:center;gap:9px;min-width:0;flex:1;padding:7px 9px 7px 8px;text-align:left;border-radius:9px}
-.new-session{font:21px/1 -apple-system,sans-serif;color:color-mix(in srgb,var(--tone) 70%,var(--ink))}
+.new-session{color:color-mix(in srgb,var(--tone) 70%,var(--ink))}
 .new-session:hover{background:color-mix(in srgb,var(--tone) 12%,transparent)}
+.bot-heading strong,.bot-heading small{line-height:20px}
 .bot-heading strong{font-size:13px}
 .bot-heading small{font-variant-numeric:tabular-nums;white-space:nowrap}
-.bot-heading .arrow{height:7px;width:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin:0 2px 0 0;flex:none}
-.bot-heading[aria-expanded=true] .arrow{transform:rotate(45deg);margin-bottom:3px}
+.bot-heading .arrow{width:15px;height:15px;color:var(--muted)}
+.bot-heading[aria-expanded=true] .arrow{transform:rotate(90deg)}
+.new-session svg{width:19px;height:19px;stroke-width:2}
 .avatar{color:color-mix(in srgb,var(--tone) 76%,var(--ink));background:color-mix(in srgb,var(--tone) 17%,transparent);font-weight:600;font-size:13px;width:25px;height:25px;border-radius:7px}
 .avatar{overflow:hidden;border-radius:50%;flex:none;--tone:var(--accent)}
 .bot-heading .avatar{--tone:inherit;width:29px;height:29px}
 .avatar img{width:100%;height:100%;object-fit:cover}
 .meta .avatar{width:20px;height:20px;font-size:10px}
 .row{width:100%;text-align:left;padding:9px 10px 9px 20px;gap:10px;border-radius:9px}
-.row+.row{position:relative}
-.row+.row:before{content:"";position:absolute;top:0;left:20px;right:10px;height:1px;background:var(--line)}
+.session-line{position:relative;border-radius:9px}
+.session-line:is(:hover,:focus-within){background:var(--soft)}
+.session-line .row:hover{background:none}
+.session-line .row .state{min-width:55px;justify-content:flex-end}
+.row-actions{position:absolute;right:5px;top:50%;transform:translateY(-50%);display:flex;align-items:center;opacity:0;pointer-events:none}
+.row-actions button{color:var(--muted)}
+.row-actions button:hover,.row-actions button:focus-visible{color:var(--accent)}
+.row-actions .finish{color:var(--accent)}
+.session-line:is(:hover,:focus-within) .row-actions{opacity:1;pointer-events:auto}
+.session-line:is(:hover,:focus-within) .state{visibility:hidden}
+@media(hover:none){.row-actions{opacity:1;pointer-events:auto}.session-line .state{visibility:hidden}}
+@media(max-width:300px){.tabs{margin-inline:6px}.tabs button{font-size:11px}.tabs span{padding:0 4px}}
+.session-line+.session-line:before{content:"";position:absolute;top:0;left:20px;right:10px;height:1px;background:var(--line)}
 .row .clip{font-size:13px;font-weight:500}
 .meta{gap:7px;margin-top:3px}
 .meta .clip{font-weight:400;font-size:11.5px}
@@ -93,7 +107,7 @@ textarea{resize:none;display:block;width:100%;min-height:42px;max-height:145px;o
 .editor .tools{margin:5px 0 0;gap:6px;font-size:11px}
 #send,#apply{background:var(--accent);color:var(--bg);display:flex;gap:4px;align-items:center;padding:6px 11px;border-radius:8px;font-size:12px;font-weight:600;white-space:nowrap;flex:none}
 #send:hover:not(:disabled),#apply:hover:not(:disabled){filter:brightness(1.1)}
-@media(max-width:275px){.avatar,#logo{display:none}.row+.row:before{left:8px}.row{gap:5px}#send svg{display:none}.editor .tools span{font-size:10px}}
+@media(max-width:275px){.avatar,#logo{display:none}.session-line+.session-line:before{left:8px}.row{gap:5px}#send svg{display:none}.editor .tools span{font-size:10px}}
 #manage{width:min(380px,calc(100% - 24px));max-height:calc(100% - 24px);padding:0;border:1px solid var(--line);border-radius:15px;color:var(--ink);background:var(--bg);box-shadow:0 12px 42px #0005}
 #manage::backdrop{background:#0008}
 #manage form{border:none;padding:16px}
@@ -128,7 +142,9 @@ textarea{resize:none;display:block;width:100%;min-height:42px;max-height:145px;o
  <div role="tablist" class="tabs" aria-label="会话状态">
   <button id="running" role="tab" aria-controls="rows" aria-selected="true">运行中 <span id="onCount">–</span></button>
   <button id="stopped" role="tab" aria-controls="rows" aria-selected="false" tabindex="-1">未运行 <span id="offCount">–</span></button>
+  <button id="completed" role="tab" aria-controls="rows" aria-selected="false" tabindex="-1">已完成 <span id="doneCount">–</span></button>
  </div>
+ <div id="row-error" role="alert" hidden></div>
  <div id="rows" role="tabpanel" aria-labelledby="running"><div class="center">正在加载会话…</div></div>
  <footer><span>BotMux 会话</span><span id="synced"></span></footer>
 </section>

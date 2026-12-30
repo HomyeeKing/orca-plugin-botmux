@@ -2,7 +2,8 @@ import type {OrcaWorkerApi} from 'orca/worker'
 import type {Requests} from './protocol'
 import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
-import {readFileSync} from 'node:fs'
+import {readFileSync,mkdirSync,readdirSync,writeFileSync,unlinkSync} from 'node:fs'
+import {createHash} from 'node:crypto'
 import {userInfo} from 'node:os'
 import {join} from 'node:path'
 import {program} from './program'
@@ -66,7 +67,32 @@ export default function activate(orca:OrcaWorkerApi){
   orca.panels.handle('create',data=>bridge().request('create',data))
   orca.panels.handle('rename',data=>bridge().request('rename',data))
   orca.panels.handle('avatar',data=>bridge().request('avatar',data))
-  orca.panels.handle('sessions',data=>bridge().request('sessions',data))
+  // Local organization only. Store one empty marker per session, never its title or prompt.
+  const dir=join(userInfo().homedir,'.config','orca-plugin-botmux','completed')
+  const key=(host:string,id:string)=>createHash('sha256').update(JSON.stringify([host,id])).digest('hex')
+  orca.panels.handle('sessions',async data=>{
+    const result=await bridge().request('sessions',data)
+    let markers:Set<string>
+    try{markers=new Set(readdirSync(dir))}
+    catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')return result;throw Error('无法读取本机已完成列表。')}
+    for(const s of result.sessions)s.completed=markers.has(key(result.host,s.id))
+    return result
+  })
+  orca.panels.handle('complete',async ({id,binding,completed})=>{
+    const {host,sessions}=await bridge().request('sessions',{})
+    if(typeof completed!=='boolean'||!sessions.some(s=>s.id===id&&s.binding===binding))
+      throw Error('会话已变化，请刷新后重试。')
+    const path=join(dir,key(host,id))
+    try{
+      if(completed){
+        mkdirSync(dir,{recursive:true,mode:0o700})
+        writeFileSync(path,'',{flag:'wx',mode:0o600})
+      }else unlinkSync(path)
+    }catch(e){
+      if((e as NodeJS.ErrnoException).code!==(completed?'EEXIST':'ENOENT'))throw Error('无法保存会话状态。')
+    }
+    return {completed}
+  })
   orca.panels.handle('history',data=>bridge().request('history',data))
   orca.panels.handle('send',data=>bridge().request('send',data))
 }

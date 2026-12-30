@@ -164,3 +164,54 @@ test('an external Feishu session appears on the next poll without reopening the 
     assert.equal(await page.textContent('#onCount'),'1')
   }finally{await browser.close()}
 })
+
+test('row hover actions, aligned heading, completion and restore to current status',async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true})
+  try{
+    const page=await browser.newPage({viewport:{width:320,height:620}})
+    const row={bot:'Garden',botKey:'G',id:'first',binding:'first-key',title:'Demo',alive:true,chatType:'p2p'}
+    const calls=[]
+    await page.exposeFunction('request',async(op,data)=>{
+      if(op==='sessions')return {host:'fixture',sessions:[row]}
+      calls.push(op)
+      assert.equal(data.binding,row.binding)
+      if(op==='rename'){row.title=data.title;return {title:data.title}}
+      assert.equal(op,'complete')
+      row.completed=data.completed
+      return {completed:row.completed}
+    })
+    const js=(await build({entryPoints:['src/panel.ts'],bundle:true,write:false})).outputFiles[0].text
+    await page.setContent('<body></body>')
+    await page.evaluate(()=>{window.orca={plugin:{request:window.request}}})
+    await page.addScriptTag({content:js})
+    page.setDefaultTimeout(5000)
+    await page.waitForSelector('.row')
+    const centers=await page.locator('.group-bar :is(.avatar,strong,small,.arrow,.new-session svg)').evaluateAll(els=>els.map(e=>{const b=e.getBoundingClientRect();return b.y+b.height/2}))
+    assert.equal(centers.length,5)
+    assert.ok(Math.max(...centers)-Math.min(...centers)<0.6)
+    const opacity=()=>page.locator('.row-actions').evaluate(e=>getComputedStyle(e).opacity)
+    assert.equal(await opacity(),'0')
+    await page.hover('.row')
+    assert.equal(await opacity(),'1')
+    await page.click('.edit')
+    await page.fill('#session-title','Edited')
+    await page.click('#apply')
+    await page.waitForSelector('text=Edited')
+    await page.hover('.row')
+    await page.click('.finish')
+    await page.waitForFunction(()=>document.querySelector('#doneCount').textContent==='1')
+    assert.equal(await page.textContent('#onCount'),'0')
+    await page.click('#completed')
+    assert.equal(await page.locator('.row').count(),1)
+    row.alive=false
+    await page.click('#refresh')
+    await page.waitForSelector('.row .state:not(.online)')
+    await page.hover('.row')
+    await page.click('.finish')
+    await page.waitForFunction(()=>document.querySelector('#offCount').textContent==='1')
+    await page.click('#stopped')
+    assert.equal(await page.locator('.row').count(),1)
+    assert.equal(await page.textContent('#doneCount'),'0')
+    assert.deepEqual(calls,['rename','complete','complete'])
+  }finally{await browser.close()}
+})
