@@ -10,13 +10,15 @@ test('HTML panel routing, pagination, Markdown, unsafe HTML, retry, duplicate in
  page.on('pageerror',e=>errors.push(e.message))
  const rows=['one','two'].map(id=>({id,title:id,bot:'Test',alive:true,canSend:true,canMirror:true,binding:'key'+id,chatType:'p2p'}))
  const m=(n,text,role='assistant')=>({id:'msg:'+n,text,time:100+n,role})
- let extra=[]
+ let extra=[],release
+ const gate=new Promise(resolve=>{release=resolve})
  await page.exposeFunction('request',async (op,data)=>{
   if(op==='sessions')return {host:'fixture',sessions:rows}
   assert.equal(data.binding,'key'+data.id)
   if(op==='send'){
    attempts.push(data)
    if(attempts.length===1)throw Error('fixture failure')
+   await gate
    return {status:'submitted',message:'等待回复'}
   }
   if(data.before)return {messages:[m(1,'earlier')],before:null}
@@ -47,8 +49,18 @@ test('HTML panel routing, pagination, Markdown, unsafe HTML, retry, duplicate in
  assert.equal(await page.inputValue('#draft'),'local draft')
  await page.click('#send')
  await page.waitForSelector('#feedback.fail')
+ assert.equal(await page.getAttribute('#send','aria-busy'),'false')
  await page.evaluate(()=>{document.querySelector('#send').click();document.querySelector('#send').click()})
+ assert.equal(await page.textContent('#send'),'发送中')
+ assert.equal(await page.isDisabled('#send'),true)
+ release()
  await page.waitForFunction(()=>document.querySelector('#draft').value==='')
+ assert.equal(await page.textContent('#send'),'等待回复')
+ assert.equal(await page.getAttribute('#send','aria-busy'),'true')
+ await page.click('#back');await page.click('[data-session=two]')
+ assert.equal(await page.textContent('#send'),'发送')
+ await page.click('#back');await page.click('[data-session=one]')
+ assert.equal(await page.textContent('#send'),'等待回复')
  assert.equal(attempts[0].mirror,true)
  assert.equal(attempts.length,2);assert.deepEqual(attempts[0],attempts[1])
  extra=[{...m(4,'loading'),delivery:'loading'},{...m(3,'local draft','user'),requestId:attempts[1].requestId}]
@@ -56,6 +68,8 @@ test('HTML panel routing, pagination, Markdown, unsafe HTML, retry, duplicate in
  extra[0]={...m(4,'delivered!'),delivery:'sent'}
  await page.click('#refresh');await page.waitForSelector('text=delivered!')
  assert.deepEqual(await page.locator('article').evaluateAll(els=>els.map(e=>e.dataset.message)),['msg:2','msg:3','msg:4'])
+ assert.equal(await page.getAttribute('#send','aria-busy'),'false')
+ assert.equal(await page.textContent('#send'),'发送')
  assert.deepEqual(errors,[])
  }finally{await browser.close()}
 })

@@ -235,6 +235,9 @@ function header() {
   el('audience').textContent=!s.canMirror?'话题未确认':s.chatType==='group'?'群内可见':'仅此私聊'
   el('delivery').textContent=independent?'独立会话 · 不同步到飞书':mirror.checked?'由 '+s.bot+' 代发':s.canSend ? [scope(s),'飞书可能收到回复',s.busy ? '可能排队':'' ].filter(Boolean).join(' · ') : 'Shift + Enter 换行'
   input.disabled = !!(d.sending || v.stale || offline)
+  const sending=d.sending?'发送中':d.pending&&!v.stale?'等待回复':''
+  button('send').setAttribute('aria-busy',String(!!sending))
+  el('send-label').textContent=sending||'发送'
   button('send').disabled = !!(unavailable || issue || v.error || v.before===undefined ||
     d.sending || d.pending || !input.value.trim())
   const feedback = el('feedback')

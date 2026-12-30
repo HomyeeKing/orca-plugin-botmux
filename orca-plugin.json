@@ -1,5 +1,5 @@
 {
-  "manifestVersion":2,"id":"botmux-chat","name":"BotMux Chat","version":"0.5.0",
+  "manifestVersion":2,"id":"botmux-chat","name":"BotMux Chat","version":"0.5.1",
   "description":"在原 BotMux 会话中查看 Codex 历史、跟进回复并继续对话。支持本机和 SSH 主机。",
   "engines":{"orca":">=1.4.291"},"execution":"trusted-worker","pluginApi":1,
   "main":"src/worker.ts","capabilities":[],
