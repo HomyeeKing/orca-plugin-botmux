@@ -107,13 +107,12 @@ textarea{resize:none;display:block;width:100%;min-height:42px;max-height:145px;o
 .editor .tools{margin:5px 0 0;gap:6px;font-size:11px}
 #send,#apply{background:var(--accent);color:var(--bg);display:flex;gap:4px;align-items:center;padding:6px 11px;border-radius:8px;font-size:12px;font-weight:600;white-space:nowrap;flex:none}
 #send[aria-busy=true]{opacity:1;cursor:progress;background:color-mix(in srgb,var(--accent) 80%,var(--bg))}
-#send[aria-busy=true] svg{display:none}
-#send[aria-busy=true]::after{content:"";width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-left:3px;animation:send-spin .8s linear infinite}
+#send circle,#send[aria-busy=true] path{display:none}
+#send[aria-busy=true] circle{display:block;transform-origin:center;animation:send-spin .85s linear infinite}
 @keyframes send-spin{to{transform:rotate(1turn)}}
-@media(prefers-reduced-motion:reduce){#send[aria-busy=true]::after{animation:none}}
-#delivery{min-width:0;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){#send[aria-busy=true] circle{animation:none}}
 #send:hover:not(:disabled),#apply:hover:not(:disabled){filter:brightness(1.1)}
-@media(max-width:275px){.avatar,#logo{display:none}.session-line+.session-line:before{left:8px}.row{gap:5px}#send svg{display:none}.editor .tools span{font-size:10px}}
+@media(max-width:275px){.avatar,#logo{display:none}.session-line+.session-line:before{left:8px}.row{gap:5px}#send{padding-inline:6px}.editor .tools span{font-size:10px}}
 #manage{width:min(380px,calc(100% - 24px));max-height:calc(100% - 24px);padding:0;border:1px solid var(--line);border-radius:15px;color:var(--ink);background:var(--bg);box-shadow:0 12px 42px #0005}
 #manage::backdrop{background:#0008}
 #manage form{border:none;padding:16px}
@@ -163,7 +162,7 @@ textarea{resize:none;display:block;width:100%;min-height:42px;max-height:145px;o
   <div id="feedback" role="status"></div>
   <label class="sync-line"><input type="checkbox" role="switch" id="mirror" aria-label="同步提问到飞书">同步提问到飞书<small id="audience"></small></label>
   <div class="editor"><textarea rows="2" id="draft" aria-label="输入消息" placeholder="继续这段对话…" disabled></textarea>
-   <div class="tools"><span id="delivery">Shift + Enter 换行</span><button id="send" disabled><span id="send-label">发送</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div>
+   <div class="tools"><span id="delivery">Shift + Enter 换行</span><button id="send" disabled>发送<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/><circle cx="12" cy="12" r="7" stroke-width="2" stroke-dasharray="32 12"/></svg></button></div>
   </div>
  </form>
 </section>

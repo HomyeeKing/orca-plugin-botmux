@@ -237,7 +237,7 @@ function header() {
   input.disabled = !!(d.sending || v.stale || offline)
   const sending=d.sending?'发送中':d.pending&&!v.stale?'等待回复':''
   button('send').setAttribute('aria-busy',String(!!sending))
-  el('send-label').textContent=sending||'发送'
+  button('send').setAttribute('aria-label',sending||'发送')
   button('send').disabled = !!(unavailable || issue || v.error || v.before===undefined ||
     d.sending || d.pending || !input.value.trim())
   const feedback = el('feedback')
