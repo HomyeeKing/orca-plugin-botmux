@@ -12,7 +12,9 @@ Find BotMux conversations by bot or status and continue a live Codex session fro
 
 You’ll need Orca 1.4.291+ with plugins enabled, Node.js 22, and a running BotMux Dashboard.
 
-Paste this prompt into your coding agent:
+### Install with an agent
+
+Paste this prompt into your coding agent.
 
 ```text
 Install https://github.com/HomyeeKing/orca-plugin-botmux in Orca.
@@ -20,7 +22,7 @@ Reuse any existing installation. Show me the requested permissions before approv
 Open BotMux Chat and verify that sessions load without sending a message.
 ```
 
-Or run:
+### Install with the CLI
 
 ```sh
 orca plugin install HomyeeKing/orca-plugin-botmux --json
@@ -28,10 +30,21 @@ orca plugin install HomyeeKing/orca-plugin-botmux --json
 
 Review Orca’s approval prompt. The plugin runs Node.js with your account’s permissions.
 
-BotMux runs locally by default. For SSH, put your host alias in `~/.config/orca-plugin-botmux/ssh-host` and restart the plugin. The remote host needs Node.js 22 at `/usr/bin/node` and non-interactive SSH access.
+### Connect over SSH (optional)
+
+The plugin uses local BotMux by default. To switch, put your SSH alias in `~/.config/orca-plugin-botmux/ssh-host` and restart the plugin. The remote host needs non-interactive SSH access and Node.js 22 at `/usr/bin/node`.
 
 ## Chat
 
-Open the robot icon in the right sidebar, select a session, and press **Enter** to send. Use **Shift + Enter** for a new line.
+Click the robot icon in the right sidebar. Select a session and press **Enter** to send or **Shift + Enter** for a new line.
 
-**Feishu prompt sync is off by default.** Replies can still appear in Feishu. If you enable sync, the bot posts your question in the original topic before submitting it to the agent. In group chats, everyone in the topic can see it.
+### Running / Not running
+
+**Running** opens by default and includes idle agents. Switch to **Not running** to find inactive sessions. Click a bot’s name to collapse or expand its group.
+
+### Sync prompts to Feishu
+
+- **Off (default)** — Only the agent receives your prompt. Replies can still appear in Feishu.
+- **On** — The bot posts your prompt in the original Feishu topic before sending it to the agent. Group members can see it.
+
+In group chats, sync turns off after each successful send.
