@@ -20,7 +20,7 @@ export async function imageData(url,get=fetch){
     const {done,value}=await reader.read()
     if(done)break
     size+=value.byteLength
-    if(size>160*1024){await reader.cancel();return ''}
+    if(size>640*1024){await reader.cancel();return ''}
     chunks.push(value)
   }
   return size?'data:'+mime+';base64,'+Buffer.concat(chunks).toString('base64'):''

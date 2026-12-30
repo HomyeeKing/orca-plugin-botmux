@@ -108,6 +108,7 @@ async function showHosts(){
   const seq=++menuRequest, options=el('host-options')
   options.replaceChildren()
   hostNote.className=''
+  hostNote.setAttribute('aria-busy','true')
   hostNote.textContent='正在读取环境…'
   picker.setAttribute('aria-expanded','true')
   menu.showModal()
@@ -142,6 +143,7 @@ async function showHosts(){
         button('refresh').disabled=button('host-close').disabled=true
         options.querySelectorAll('button').forEach(b=>b.disabled=true)
         hostNote.className=''
+        row.setAttribute('aria-busy','true')
         hostNote.textContent='正在连接 '+h.name+'…'
         try{
           const result=await orca.plugin.request('switchHost',{host:h.name,from:current},{timeoutMs:30000})
@@ -152,6 +154,7 @@ async function showHosts(){
           hostNote.className='fail'
           hostNote.textContent=reason(e)
         }finally{
+          row.removeAttribute('aria-busy')
           switching=false
           button('refresh').disabled=button('host-close').disabled=false
           options.querySelectorAll('button').forEach(b=>b.disabled=false)
@@ -162,6 +165,8 @@ async function showHosts(){
     }
   }catch(e){
     if(seq===menuRequest){hostNote.className='fail';hostNote.textContent=reason(e)}
+  }finally{
+    if(seq===menuRequest)hostNote.removeAttribute('aria-busy')
   }
 }
 picker.onclick=()=>void showHosts()

@@ -17,7 +17,13 @@ test('avatars only fetch from HTTPS Feishu image hosts without forwarding redire
 })
 test('active content and oversized avatars are discarded',async()=>{
  const url='https://s1-imfile.feishucdn.com/a'
- for(const [type,size] of [['image/svg+xml',40],['image/jpeg',200000]]){
+ for(const [type,size] of [['image/svg+xml',40],['image/jpeg',640*1024+1]]){
   assert.equal(await imageData(url,async()=>new Response(new Uint8Array(size),{headers:{'content-type':type}})),'')
  }
+})
+
+test('accept large Feishu PNG avatars within the size limit',async()=>{
+ const data=new Uint8Array(450*1024)
+ const src=await imageData('https://s3-imfile.feishucdn.com/large',async()=>new Response(data,{headers:{'content-type':'image/png'}}))
+ assert.equal(src.length,'data:image/png;base64,'.length+data.length/3*4)
 })

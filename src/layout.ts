@@ -143,7 +143,11 @@ textarea{resize:none;display:block;width:100%;min-height:42px;max-height:145px;o
 .host-option small{font-size:11px;white-space:nowrap}
 .host-option .absent,#host-note.fail{color:var(--warning)}
 #host-note{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
-#host-note:not(:empty){padding:9px}
+#host-note:not(:empty){padding:9px;display:flex;align-items:center;gap:8px}
+.host-option[aria-busy=true]{opacity:1;cursor:progress;color:var(--accent);background:var(--soft)}
+.host-option[aria-busy=true] small{display:none}
+.host-option[aria-busy=true]::after,#host-note[aria-busy=true]::before{content:"";width:10px;height:10px;border:1.5px solid var(--accent);border-right-color:transparent;border-radius:50%;flex:none;animation:send-spin .85s linear infinite}
+@media(prefers-reduced-motion:reduce){.host-option[aria-busy=true]::after,#host-note[aria-busy=true]::before{animation:none}}
 .host-empty{padding:clamp(18px,9vh,72px) 14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:9px}
 .host-empty>svg{width:30px;height:30px;color:var(--accent)}
 .host-empty small{font-size:12px;max-width:290px;overflow-wrap:anywhere}

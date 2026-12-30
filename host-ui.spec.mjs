@@ -10,6 +10,8 @@ test('switch environment on cold failure, recover failed probes and isolate requ
     const script=(await build({entryPoints:['src/panel.ts'],bundle:true,write:false})).outputFiles[0].text
     const hosts=[{name:'本机',local:true,missing:true},{name:'build',local:false,connected:true},{name:'bad',local:false,connected:false},{name:'empty',local:false}]
     let current='本机', reads=0
+    let finishSwitch
+    const waitForSwitch=new Promise(resolve=>{finishSwitch=resolve})
     const probes=[],messages=[],errors=[]
     const snapshot=()=>({host:current,sessions:current==='empty'?[]:[{bot:'Demo',botKey:'demo',chatType:'p2p',id:'same',binding:'same',title:current+' chat',alive:true,canSend:true}]})
     page.on('pageerror',e=>errors.push(e.message))
@@ -22,6 +24,7 @@ test('switch environment on cold failure, recover failed probes and isolate requ
       if(op==='hosts')return {current,hosts}
       if(op==='switchHost'){
         probes.push(data)
+        await waitForSwitch
         if(data.host==='bad')throw Error('SSH connection failed')
         current=data.host
         return snapshot()
@@ -42,6 +45,12 @@ test('switch environment on cold failure, recover failed probes and isolate requ
     assert.match(await page.textContent('[data-host="build"]'),/已连接/)
     assert.equal(probes.length,0)
     await page.click('[data-host="build"]')
+    const target=page.locator('[data-host="build"]')
+    await page.waitForSelector('.host-option[aria-busy=true]')
+    assert.equal(await target.evaluate(el=>getComputedStyle(el,'::after').animationName),'send-spin')
+    assert.equal(await page.isDisabled('[data-host="empty"]'),true)
+    assert.match(await page.textContent('#host-note'),/正在连接 build/)
+    finishSwitch()
     await page.click('.row')
     await page.waitForSelector('text=build response')
     assert.equal(await page.isVisible('#host-picker'),false)
@@ -51,6 +60,7 @@ test('switch environment on cold failure, recover failed probes and isolate requ
     await page.click('#host-picker')
     await page.click('[data-host="bad"]')
     await page.waitForSelector('text=SSH connection failed')
+    assert.equal(await page.locator('.host-option[aria-busy=true]').count(),0)
     assert.equal(await page.textContent('#host-name'),'build')
     await page.click('[data-host="empty"]')
     await page.waitForSelector('text=当前环境暂无会话')
