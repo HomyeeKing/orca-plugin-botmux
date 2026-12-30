@@ -35,6 +35,40 @@ $('#copyBtn').onclick=async()=>{
  }
  clearTimeout(timer);timer=setTimeout(snippet,2200)
 }
+const screenshots=[
+ ['list','Sessions','会话列表'],
+ ['create','New session','新建会话'],
+ ['reply','Conversation','继续对话'],
+ ['hover','Quick actions','快捷操作'],
+ ['complete','Completed','已完成']
+]
+let slide=0
+function showSlide(step=0){
+ slide=(slide+step+screenshots.length)%screenshots.length
+ const [file,en,cn]=screenshots[slide]
+ const img=$('#screen')
+ if(img.dataset.file!==file){
+  img.dataset.file=file
+  img.src='assets/'+file+'.png'
+ }
+ img.alt=$('#caption').textContent=zh?cn:en
+ $('#counter').textContent=String(slide+1).padStart(2,'0')+' / '+String(screenshots.length).padStart(2,'0')
+}
+$('#prev').onclick=()=>showSlide(-1)
+$('#next').onclick=()=>showSlide(1)
+$('.product').onkeydown=e=>{
+ if($('#gallery').hidden || !['ArrowLeft','ArrowRight'].includes(e.key))return
+ e.preventDefault()
+ showSlide(e.key==='ArrowLeft'?-1:1)
+}
+let touch
+$('#screen').ontouchstart=e=>{touch=e.touches.length===1?e.touches[0]:null}
+$('#screen').ontouchend=e=>{
+ if(!touch)return
+ const end=e.changedTouches[0],x=end.clientX-touch.clientX
+ if(Math.abs(x)>40 && Math.abs(x)>Math.abs(end.clientY-touch.clientY))showSlide(x<0?1:-1)
+ touch=null
+}
 function lang(){
  document.documentElement.lang=zh?'zh-CN':'en'
  for(const el of document.querySelectorAll('[data-zh]')){
@@ -42,13 +76,30 @@ function lang(){
   el.textContent=zh?el.dataset.zh:el.dataset.en
  }
  $('#lang span').textContent=zh?'EN':'中文'
+ $('#prev').ariaLabel=zh?'上一张截图':'Previous screenshot'
+ $('#next').ariaLabel=zh?'下一张截图':'Next screenshot'
+ if(!$('#gallery').hidden)showSlide()
  $('#close').ariaLabel=zh?'关闭':'Close'
  snippet()
 }
 $('#lang').onclick=()=>{zh=!zh;localStorage.setItem('lang',zh?'zh':'en');lang()}
 lang()
 const video=$('#demo video'),dialog=$('#demo'),preview=$('#preview')
-let resume=false
+let resume=false,wasPlaying=false
+function selectMedia(images){
+ if(images===!$('#gallery').hidden)return
+ $('#video-mode').setAttribute('aria-pressed',String(!images))
+ $('#image-mode').setAttribute('aria-pressed',String(images))
+ $('#video-view').hidden=images
+ $('#gallery').hidden=!images
+ if(images){
+  wasPlaying=!preview.paused
+  preview.pause()
+  showSlide()
+ }else if(wasPlaying)preview.play().catch(()=>{})
+}
+$('#video-mode').onclick=()=>selectMedia(false)
+$('#image-mode').onclick=()=>selectMedia(true)
 if(!matchMedia('(prefers-reduced-motion: reduce)').matches)preview.play().catch(()=>{})
 $('#watch').onclick=()=>{resume=!preview.paused;preview.pause();dialog.showModal();video.currentTime=0;video.play().catch(()=>{})}
 $('#close').onclick=()=>dialog.close()
