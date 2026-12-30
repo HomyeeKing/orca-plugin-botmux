@@ -54,11 +54,17 @@ function visibleText(part, user) {
 /** @param {string} text */
 function orcaTask(text) {
   const prefix = '<botmux_task trusted="true">\n'
-  const close = '\n</botmux_task>\n\nExternal event received.'
+  const close = '\n</botmux_task>\n\n'
+  const event = 'External event received.'
+  const mode = '<botmux_http_response_mode trusted="true">\n'
   const fence = '\n<botmux_external_event trusted="false">\n```json\n'
   const end = '\n```\n</botmux_external_event>'
   if (!text.startsWith(prefix) || !text.trimEnd().endsWith(end)) return
-  const cut = text.lastIndexOf(close)
+  const contextEnd = text.lastIndexOf('\n\n'+event)
+  if (contextEnd < 0) return
+  const cut = text.lastIndexOf(close, contextEnd)
+  const middle = text.slice(cut+close.length,contextEnd+2)
+  if (middle && !(middle.startsWith(mode) && middle.endsWith('\n</botmux_http_response_mode>\n\n'))) return
   const start = text.lastIndexOf(fence)
   if (cut < prefix.length || start <= cut) return
   try {
@@ -205,7 +211,7 @@ async function refresh(id) {
     cache.delete(id)
     cache.set(id, state)
     const oldest = cache.keys().next().value
-    if (cache.size > 8 && oldest) cache.delete(oldest)
+    if (cache.size > 32 && oldest) cache.delete(oldest)
     return state
   } finally {
     await file.close()

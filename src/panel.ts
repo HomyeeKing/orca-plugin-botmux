@@ -10,7 +10,7 @@ type Draft = {
 }
 type View = {
   session:Session; draft:Draft; records:Map<string,Message>; before?:string|null
-  olderPages?:Set<string>; loading?:boolean; error?:string; stale?:boolean
+  openingUntil?:number; olderPages?:Set<string>; loading?:boolean; error?:string; stale?:boolean
 }
 
 const md = new Markdown({html:false,breaks:true,maxNesting:30}).disable(['image'])
@@ -46,7 +46,7 @@ function state(n:HTMLElement,s:Session) {
 }
 
 function scope(s:Session) {
-  return s.chatType==='p2p' ? '私聊' : s.chatType==='group' ? '群聊' : ''
+  return s.chatType==='independent' ? '独立会话' : s.chatType==='p2p' ? '私聊' : s.chatType==='group' ? '群聊' : ''
 }
 let running=true
 const tabs=[button('running'),button('stopped')]
@@ -134,7 +134,17 @@ function list() {
       else folded.delete(foldKey)
       list()
     }
-    group.append(toggle)
+    const bar=node('div','group-bar')
+    bar.append(toggle)
+    if(items[0].botKey){
+      const create=node('button','new-session icon','+')
+      create.dataset.focusKey='create:'+key
+      create.title='为 '+name+' 新建会话'
+      create.setAttribute('aria-label',create.title)
+      create.onclick=()=>manage(items[0],true)
+      bar.append(create)
+    }
+    group.append(bar)
     fragment.append(group)
     if (!expanded) continue
     for (const s of items) {
@@ -164,24 +174,28 @@ function header() {
   el('sub').title = el('sub').textContent || ''
   el('error').textContent = issue || view?.error || ''
   el('logo').hidden = el('list').hidden = !!s
-  el('detail').hidden = el('back').hidden = el('status').hidden = !s
+  button('rename').disabled=!!(view?.stale || issue)
+  el('rename').hidden = el('detail').hidden = el('back').hidden = el('status').hidden = !s
   if (s) state(el('status'),s)
   else return
   const v = view!, d = v.draft
+  const independent=s.chatType==='independent'
+  const offline=!s.alive && !(independent && s.canSend)
   const unavailable = v.stale ? '会话绑定已变化，请返回列表重新打开' :
-    !s.alive ? s.reason || '会话离线，仅可查看历史' :
+    offline ? s.reason || '会话离线，仅可查看历史' :
     !s.canSend ? s.reason || '该会话暂不支持发送' : ''
-  mirror.checked=d.mirror===true
+  mirror.closest('label')!.hidden=independent
+  mirror.checked=!independent && d.mirror===true
   mirror.disabled=!!(d.sending || v.stale || (!s.canMirror && !mirror.checked) || !s.alive)
   el('audience').textContent=!s.canMirror?'话题未确认':s.chatType==='group'?'群内可见':'仅此私聊'
-  el('delivery').textContent=mirror.checked?'由 '+s.bot+' 代发':s.canSend ? [scope(s),'飞书可能收到回复',s.busy ? '可能排队':'' ].filter(Boolean).join(' · ') : 'Shift + Enter 换行'
-  input.disabled = !!(d.sending || v.stale || !s.alive)
+  el('delivery').textContent=independent?'独立会话 · 不同步到飞书':mirror.checked?'由 '+s.bot+' 代发':s.canSend ? [scope(s),'飞书可能收到回复',s.busy ? '可能排队':'' ].filter(Boolean).join(' · ') : 'Shift + Enter 换行'
+  input.disabled = !!(d.sending || v.stale || offline)
   button('send').disabled = !!(unavailable || issue || v.error || v.before===undefined ||
     d.sending || d.pending || !input.value.trim())
   const feedback = el('feedback')
   feedback.classList.toggle('fail',!!d.fail || !!v.stale)
   feedback.textContent = (d.synced && !d.fail ? '提问已同步 · ' : '') + (v.stale ? unavailable : d.sending ? '正在提交…' : d.note || unavailable ||
-    (v.before===undefined ? '正在读取历史…' : '仅标注「飞书已投递」的回复已核对'))
+    (v.before===undefined ? '正在读取历史…' : independent ? 'Shift + Enter 换行' : '仅标注「飞书已投递」的回复已核对'))
   button('older').hidden = !v.before
   button('older').disabled = !!v.loading
 }
@@ -189,11 +203,11 @@ function bottom() {
   log.scrollTop = log.scrollHeight
   el('jump').hidden = true
 }
-function openSession(session:Session) {
+function openSession(session:Session, openingUntil?:number) {
   const key = JSON.stringify([host,session.id,session.binding])
   const draft = drafts.get(key) || {text:''}
   drafts.set(key,draft)
-  view = {session,draft,records:new Map()}
+  view = {session,draft,records:new Map(),openingUntil}
   input.value = draft.text
   el('messages').replaceChildren(node('div','center','正在读取历史…'))
   el('jump').hidden = true
@@ -305,6 +319,7 @@ async function readPage(v:View, older=false) {
         if(!earlier.messages.some(m=>m.delivery==='loading'))v.olderPages.delete(cursor)
       }
     }
+    if(tail.length)v.openingUntil=undefined
     const size=v.records.size
     const changed=tail.some(m=>v.records.get(m.id)?.delivery!==m.delivery)
     for (const m of tail) v.records.set(m.id,m)
@@ -331,8 +346,15 @@ async function refresh() {
     const update=!!issue || !host || changed
     if (view) {
       const s=next.sessions.find(s=>s.id===view!.session.id)
-      if (!s || s.binding!==view.session.binding || next.host!==host) view.stale=true
-      else view.session=s
+      const v=view
+      if(!s || next.host!==host)v.stale=true
+      else if(s.binding===v.session.binding)v.session=s
+      else if(!v.stale && v.openingUntil && Date.now()<v.openingUntil &&
+        s.botKey===v.session.botKey && s.chatType===v.session.chatType &&
+        !v.draft.text && !v.draft.sending && !v.draft.pending){
+        // A newly created session acquires its CLI identity after startup.
+        openSession(s,v.openingUntil)
+      }else v.stale=true
     }
     sessions=next.sessions
     host=next.host
@@ -356,6 +378,93 @@ function newId() {
   return Array.from(bytes,(b,i)=>([4,6,8,10].includes(i)?'-':'')+b.toString(16).padStart(2,'0')).join('')
 }
 
+const dialog=el('manage') as HTMLDialogElement
+const fields=el('fields') as HTMLFieldSetElement
+const titleField=el('session-title') as HTMLInputElement
+const firstField=el('first-message') as HTMLTextAreaElement
+const feishu=el('feishu') as HTMLInputElement
+function manage(session:Session, creating:boolean) {
+  const {botKey,id,binding}=session, originalHost=host
+  const form=el('manage-form') as HTMLFormElement
+  const apply=button('apply'), cancel=button('cancel'), note=el('manage-note')
+  let attempt:{key:string;requestId:string}|undefined
+  form.reset()
+  fields.disabled=cancel.disabled=false
+  el('manage-title').textContent=creating?'新建会话':'重命名会话'
+  el('manage-bot').textContent=session.bot+(creating?' · '+host:' · 仅修改 BotMux 会话名称，不更改飞书聊天名称。')
+  el('create-mode').hidden=el('first').hidden=!creating
+  titleField.placeholder=creating?'可选，留空自动命名':'输入会话名称'
+  titleField.value=creating?'':session.title
+  apply.textContent=creating?'创建并发送':'保存'
+  cancel.textContent='取消'
+  function validate(){
+    note.textContent=''
+    el('mode-hint').textContent=feishu.checked?'机器人会在飞书私聊中发送首条消息，作为新话题。':'新建独立上下文，不会发送到飞书。'
+    const title=titleField.value.trim(), text=firstField.value.trim()
+    const limit=creating?50:200
+    if(title.length>limit)note.textContent='会话名称最多 '+limit+' 个字符。'
+    if(creating && feishu.checked && new TextEncoder().encode(text).length>8192)note.textContent='飞书首条消息最多 8192 字节，请精简内容。'
+    if(creating && !feishu.checked && text.length>12000)note.textContent='首条消息最多 12000 个字符。'
+    apply.disabled=!!note.textContent || (creating ? !text : !title || title===session.title)
+  }
+  validate()
+  form.oninput=validate
+  dialog.oncancel=e=>{if(cancel.disabled)e.preventDefault()}
+  cancel.onclick=()=>dialog.close()
+  form.onsubmit=async e=>{
+    e.preventDefault()
+    if(fields.disabled || apply.disabled)return
+    const title=titleField.value.trim()
+    if(issue || originalHost!==host || !sessions.some(s=>creating ? s.botKey===botKey : s.id===id && s.binding===binding && s.title===session.title)){
+      note.textContent='会话信息已变化，请刷新后重新打开。'
+      return
+    }
+    apply.disabled=fields.disabled=cancel.disabled=true
+    note.textContent=creating?'正在创建会话…':'正在保存…'
+    try {
+      if(!creating){
+        const result=await orca.plugin.request('rename',{id,binding,title})
+        const row=sessions.find(s=>s.id===id && s.binding===binding)
+        if(row && originalHost===host)row.title=result.title
+        dialog.close()
+        header()
+        list()
+        void refresh()
+        return
+      }
+      if(!botKey)throw Error('机器人不可用。')
+      const mode=feishu.checked?'feishu':'independent'
+      const text=firstField.value.trim(), key=JSON.stringify([mode,title,text])
+      if(key!==attempt?.key)attempt={key,requestId:newId()}
+      const result=await orca.plugin.request('create',{botKey,mode,title,text,requestId:attempt.requestId},{timeoutMs:65000})
+      note.textContent=result.message
+      for(let i=0;i<8;i++){
+        if(i)await new Promise(resolve=>setTimeout(resolve,1200))
+        await refresh()
+        if(!result.id || host!==originalHost)break
+        const created=sessions.find(s=>s.id===result.id && s.botKey===botKey)
+        if(created){
+          dialog.close()
+          search.value=''
+          collapsed.delete(String(created.alive)+':'+botKey)
+          switchTab(created.alive?0:1)
+          openSession(created,Date.now()+65000)
+          return
+        }
+      }
+      note.textContent=result.message+' 请刷新列表查看，勿重复提交。'
+      cancel.textContent='返回列表'
+      cancel.disabled=false
+    }catch(e){
+      note.textContent=reason(e)
+      fields.disabled=apply.disabled=cancel.disabled=false
+    }
+  }
+  dialog.showModal()
+  if(!creating)titleField.select()
+}
+button('rename').onclick=()=>{if(view)manage(view.session,false)}
+
 async function submit() {
   if (!view || button('send').disabled) return
   const v=view, d=v.draft, {id,binding}=v.session
@@ -368,7 +477,7 @@ async function submit() {
   d.fail=false
   header()
   try {
-    const result=await orca.plugin.request('send',{id,binding,...d.attempt,mirror:d.mirror===true},{timeoutMs:45000})
+    const result=await orca.plugin.request('send',{id,binding,...d.attempt,mirror:d.mirror===true && v.session.chatType!=='independent'},{timeoutMs:45000})
     if (result.status!=='submitted') throw new Error(result.message || '提交未确认')
     d.pending={since:Date.now(),text,last,requestId:d.attempt.requestId}
     d.text=''
@@ -414,7 +523,7 @@ input.onkeydown=e=>{
     if (!e.repeat) void submit()
   }
 }
-document.querySelector('form')!.onsubmit=e=>{e.preventDefault();void submit()}
+document.querySelector<HTMLFormElement>('#detail form')!.onsubmit=e=>{e.preventDefault();void submit()}
 void refresh()
 function poll(){
   if (document.hidden && !view?.draft.pending && !Array.from(view?.records.values()||[]).some(m=>m.delivery==='loading')) return

@@ -51,7 +51,7 @@ function connect(){
   function request<K extends keyof Requests>(op:K,data:Requests[K]['input']):Promise<Requests[K]['output']>{
     return new Promise((done,fail)=>{
       const id=++seq
-      pending.set(id,{done,fail,timer:setTimeout(close,op==='send'?40000:20000)})
+      pending.set(id,{done,fail,timer:setTimeout(close,op==='create'?60000:op==='send'?40000:20000)})
       child.stdin.write(JSON.stringify({seq:id,op,data})+'\n')
     })
   }
@@ -63,6 +63,8 @@ function bridge(){
   return link
 }
 export default function activate(orca:OrcaWorkerApi){
+  orca.panels.handle('create',data=>bridge().request('create',data))
+  orca.panels.handle('rename',data=>bridge().request('rename',data))
   orca.panels.handle('avatar',data=>bridge().request('avatar',data))
   orca.panels.handle('sessions',data=>bridge().request('sessions',data))
   orca.panels.handle('history',data=>bridge().request('history',data))

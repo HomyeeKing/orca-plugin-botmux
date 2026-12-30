@@ -6,6 +6,7 @@ import { lstat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import {mirror,topicMatches} from './mirror.mjs'
+import {isIndependent,sendIndependent} from './independent.mjs'
 import { request } from 'node:http'
 
 const rootDir = join(homedir(), '.botmux')
@@ -21,7 +22,7 @@ async function cli(args) {
 }
 
 /** Check the existing credential before calling current, which can otherwise mint one. */
-async function dashboard() {
+export async function dashboard() {
   const info = JSON.parse(await cli(['status', '--json']))
   const { port, running, alive } = info.dashboard ?? {}
   if (!running || !alive || !Number.isInteger(port) || port < 1 || port > 65535) throw Error()
@@ -36,13 +37,15 @@ async function dashboard() {
 /** Loopback only. No environment proxy, redirects, or user-supplied endpoint.
  * @param {{port:number, token:string}} connection
  * @param {object} payload
- * @returns {Promise<{code:number,data?:{ok?:boolean,errorCode?:string,target?:{sessionId?:string},action?:string,turnIdempotencyKey?:string,triggerId?:string,idempotent?:boolean}}>}
+ * @param {string} [renameId]
+ * @returns {Promise<{code:number,data?:import('./independent.mjs').Receipt & {title?:string,agentSync?:string,idempotent?:boolean}}>}
  */
-function trigger({ port, token }, payload) {
+export function trigger({ port, token }, payload, renameId) {
+  if(renameId!==undefined && !idPattern.test(renameId))throw Error('会话编号无效。')
   return new Promise((resolve, reject) => {
     const body = JSON.stringify(payload)
     const req = request({
-      hostname: '127.0.0.1', port, path: '/api/trigger', method: 'POST', agent: false,
+      hostname: '127.0.0.1', port, path: renameId ? '/api/sessions/'+renameId+'/rename' : '/api/trigger', method: 'POST', agent: false,
       signal: AbortSignal.timeout(12000),
       headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body),
         Cookie: 'botmux_dashboard_token=' + token },
@@ -94,10 +97,20 @@ export function createSender({ read = cli, access = dashboard, post = trigger, s
       s = rows[0]
       live = JSON.parse(obs)
     } catch { return refused('无法核验 BotMux 会话，未提交。') }
+    if(isIndependent(s)){
+      if(input.mirror || !input.expected || s.chatId!==input.expected.chatId || s.larkAppId!==input.expected.larkAppId ||
+        s.cliSessionId!==cliSessionId || s.cliId!=='codex' || s.status!=='active' ||
+        live.identity?.sessionId!==sessionId || live.identity?.chatId!==s.chatId ||
+        live.identity?.larkAppId!==s.larkAppId || live.probe?.status!=='ok' || live.closed!==false ||
+        !['alive','not_running'].includes(live.liveness) || live.inputPending || live.queued===true ||
+        (live.liveness==='alive' && (live.backend?.workerPid!==s.pid || live.tuiPromptActive===true)))
+        return refused('独立会话绑定或状态已变化，未发送。')
+      return sendIndependent({sessionId,botKey:s.larkAppId,chatId:s.chatId,text,requestId},payload=>post(connection,payload))
+    }
     if ((input.expected && (input.expected.chatId !== s.chatId || input.expected.larkAppId !== s.larkAppId ||
         input.expected.rootMessageId !== s.rootMessageId)) ||
         s.cliSessionId !== cliSessionId || s.cliId !== 'codex' || s.status !== 'active' ||
-        s.creationSource !== 'ordinary-feishu' || !s.larkAppId || !s.chatId ||
+        (s.creationSource !== 'ordinary-feishu' && !(s.creationSource==='http' && s.scope==='thread' && topicMatches(s,live.identity))) || !s.larkAppId || !s.chatId ||
         live.identity?.sessionId !== sessionId || live.identity?.larkAppId !== s.larkAppId ||
         live.identity?.chatId !== s.chatId || live.cli?.id !== 'codex' ||
         live.probe?.status !== 'ok' || live.liveness !== 'alive' || live.closed !== false ||

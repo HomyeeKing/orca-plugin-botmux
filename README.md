@@ -8,6 +8,18 @@ Find BotMux conversations by bot or status and continue a live Codex session fro
   </a>
 </p>
 
+## Features
+
+- [x] Start a **Feishu session** (default) in a new private topic with the selected bot.
+- [x] Start an **independent session** with separate context and no Feishu delivery.
+- [x] Rename a BotMux session without changing the Feishu chat or topic title.
+- [x] Discover new Feishu sessions automatically on the connected BotMux host.
+- [x] Search by bot or title, collapse bot groups, and filter by running status.
+- [x] Show Feishu bot avatars and live session status.
+- [x] Read Markdown and code blocks, load older messages, and continue the original Codex conversation.
+- [x] Optionally sync follow-up prompts to Feishu and verify reply delivery.
+- [x] Connect to local BotMux or a remote host over SSH.
+
 ## Install
 
 You’ll need Orca 1.4.291+ with plugins enabled, Node.js 22, and a running BotMux Dashboard.
@@ -38,11 +50,17 @@ The plugin uses local BotMux by default. To switch, put your SSH alias in `~/.co
 
 Click the robot icon in the right sidebar. Select a session and press **Enter** to send or **Shift + Enter** for a new line.
 
+### Create or rename a session
+
+Click **+** beside a bot, choose a session type, and send the first message. Feishu mode posts that message in a new topic and requires one identifiable private chat with the bot. Choose independent mode to keep the conversation out of Feishu.
+
+Use the pencil in the chat header to rename a session. The list refreshes every three seconds while the panel is visible. A reply in an existing Feishu topic stays in that session.
+
 ### Running / Not running
 
 **Running** opens by default and includes idle agents. Switch to **Not running** to find inactive sessions. Click a bot’s name to collapse or expand its group.
 
-### Sync prompts to Feishu
+### Sync follow-up prompts to Feishu
 
 - **Off (default)** — Only the agent receives your prompt. Replies can still appear in Feishu.
 - **On** — The bot posts your prompt in the original Feishu topic before sending it to the agent. Group members can see it.
@@ -51,6 +69,6 @@ In group chats, sync turns off after each successful send.
 
 ## Mobile
 
-Continue the same conversation in the original Feishu topic on your phone. The plugin panel runs in Orca desktop.
+Continue Feishu sessions in the original topic on your phone. The plugin panel runs in Orca desktop.
 
 [Development guide](AGENTS.md)

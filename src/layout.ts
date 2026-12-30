@@ -34,7 +34,10 @@ input{color:var(--ink);width:100%}
 .tabs button[aria-selected=true]{color:var(--accent);border-color:currentColor}
 .tabs span{font-size:11px;font-variant-numeric:tabular-nums;border-radius:10px;background:color-mix(in srgb,currentColor 10%,transparent);padding:0 6px}
 .bot-group{margin-top:6px}
-.bot-heading{display:flex;align-items:center;gap:9px;width:100%;padding:7px 12px 7px 8px;text-align:left;border-radius:9px;background:color-mix(in srgb,var(--tone) 7%,transparent)}
+.group-bar{display:flex;align-items:center;gap:2px;padding-right:4px;border-radius:9px;background:color-mix(in srgb,var(--tone) 7%,transparent)}
+.bot-heading{display:flex;align-items:center;gap:9px;min-width:0;flex:1;padding:7px 9px 7px 8px;text-align:left;border-radius:9px}
+.new-session{font:21px/1 -apple-system,sans-serif;color:color-mix(in srgb,var(--tone) 70%,var(--ink))}
+.new-session:hover{background:color-mix(in srgb,var(--tone) 12%,transparent)}
 .bot-heading strong{font-size:13px}
 .bot-heading small{font-variant-numeric:tabular-nums;white-space:nowrap}
 .bot-heading .arrow{height:7px;width:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin:0 2px 0 0;flex:none}
@@ -88,14 +91,34 @@ form{padding:8px 12px 12px;border-top:1px solid var(--line)}
 .editor{border:1px solid var(--line);border-radius:13px;background:var(--soft);padding:10px}
 textarea{resize:none;display:block;width:100%;min-height:42px;max-height:145px;overflow:auto}
 .editor .tools{margin:5px 0 0;gap:6px;font-size:11px}
-#send{background:var(--accent);color:var(--bg);display:flex;gap:4px;align-items:center;padding:6px 11px;border-radius:8px;font-size:12px;font-weight:600;white-space:nowrap;flex:none}
-#send:hover:not(:disabled){filter:brightness(1.1)}
+#send,#apply{background:var(--accent);color:var(--bg);display:flex;gap:4px;align-items:center;padding:6px 11px;border-radius:8px;font-size:12px;font-weight:600;white-space:nowrap;flex:none}
+#send:hover:not(:disabled),#apply:hover:not(:disabled){filter:brightness(1.1)}
 @media(max-width:275px){.avatar,#logo{display:none}.row+.row:before{left:8px}.row{gap:5px}#send svg{display:none}.editor .tools span{font-size:10px}}
+#manage{width:min(380px,calc(100% - 24px));max-height:calc(100% - 24px);padding:0;border:1px solid var(--line);border-radius:15px;color:var(--ink);background:var(--bg);box-shadow:0 12px 42px #0005}
+#manage::backdrop{background:#0008}
+#manage form{border:none;padding:16px}
+#manage h2{font-size:15px;margin:0}
+#manage fieldset{padding:0;margin:0;border:0;min-width:0}
+#manage label{margin:0;padding:0;border:none;background:none;display:block}
+#manage .modes{display:flex;gap:3px;border-radius:10px;background:var(--soft);padding:3px;margin-top:14px}
+#manage .modes label{flex:1;text-align:center;position:relative;padding:6px 2px;cursor:pointer;border-radius:8px}
+#manage .modes input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer;height:100%}
+#manage .modes label:has(:checked){color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);font-weight:600}
+#manage .modes label:has(:focus-visible){outline:2px solid var(--accent)}
+#manage .field{margin:14px 0 5px;font-size:12px}
+#manage input[type=text],#manage textarea{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft);display:block}
+#manage input:focus,#manage textarea:focus{border-color:var(--accent)}
+#manage small{display:block;overflow-wrap:anywhere;margin-top:5px}
+#manage .actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;margin-top:15px}
+#manage .actions button{padding:7px 13px;border-radius:8px}
+#manage-note{font-size:12px;color:var(--warning);overflow-wrap:anywhere}
+#manage-note:not(:empty){margin-top:10px}
 </style>
 <header>
  <button id="back" class="icon" title="返回会话列表" aria-label="返回会话列表" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
  <span class="icon" id="logo"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="5"/><path d="M12 6V3M8.5 12v2m7-2v2"/></svg></span>
  <div class="grow"><strong id="title" class="clip">BotMux</strong><small class="clip" id="sub">正在连接…</small></div>
+ <button id="rename" class="icon" title="重命名会话" aria-label="重命名会话" hidden><svg viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-1L21 6a2.8 2.8 0 0 0-4-4L4 15z"/></svg></button>
  <span class="state" id="status" hidden></span>
  <button id="refresh" class="icon" aria-label="刷新" title="刷新"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-.8 6M20 4v6h-6"/></svg></button>
 </header>
@@ -121,4 +144,30 @@ textarea{resize:none;display:block;width:100%;min-height:42px;max-height:145px;o
    <div class="tools"><span id="delivery">Shift + Enter 换行</span><button id="send" disabled>发送<svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div>
   </div>
  </form>
-</section>`
+</section>
+<dialog id="manage" aria-labelledby="manage-title" aria-describedby="manage-bot">
+ <form id="manage-form">
+  <h2 id="manage-title"></h2>
+  <small id="manage-bot"></small>
+  <fieldset id="fields">
+   <div id="create-mode">
+    <div class="modes" role="radiogroup" aria-label="会话类型">
+     <label><input type="radio" name="mode" id="feishu" checked>飞书会话</label>
+     <label><input type="radio" name="mode" id="independent">独立会话</label>
+    </div>
+    <small id="mode-hint"></small>
+   </div>
+   <label class="field" for="session-title">会话名称</label>
+   <input type="text" id="session-title" autocomplete="off">
+   <div id="first">
+    <label class="field" for="first-message">首条消息</label>
+    <textarea id="first-message" rows="4" placeholder="告诉机器人你想做什么…"></textarea>
+   </div>
+  </fieldset>
+  <div id="manage-note" role="status"></div>
+  <div class="actions">
+   <button id="cancel" type="button">取消</button>
+   <button id="apply" type="submit">创建并发送</button>
+  </div>
+ </form>
+</dialog>`

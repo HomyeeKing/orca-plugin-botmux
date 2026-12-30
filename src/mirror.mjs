@@ -11,7 +11,7 @@ export function topicMatches(s,live){
     (s.scope==='thread'||(s.scope==='chat' && s.chatType==='group' && s.currentReplyTarget?.rootMessageId===s.rootMessageId))
 }
 /** @param {string[]} args @param {string} body @returns {Promise<string>} */
-function runPost(args,body){
+export function runPost(args,body){
   return new Promise((resolve,reject)=>{
     const proc=execFile(join(homedir(),'.botmux/bin/botmux'),args,
       {timeout:12000,maxBuffer:65536,encoding:'utf8'},(error,out)=>error?reject(error):resolve(out))
