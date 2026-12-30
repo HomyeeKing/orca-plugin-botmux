@@ -10,8 +10,8 @@
 <meta property="og:description" content="Your BotMux conversations, right in Orca.">
 <meta property="og:image" content="https://homyeeking.github.io/orca-plugin-botmux/assets/cover.jpg">
 <link rel="icon" href="assets/bot.svg">
-<link rel="stylesheet" href="site.css">
-<script src="site.js" defer></script>
+<link rel="stylesheet" href="site.css?v=3">
+<script src="site.js?v=3" defer></script>
 </head>
 <body id="top">
 <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
@@ -39,18 +39,17 @@
 <div class="actions">
 <a class="primary" href="#install"><span data-zh="安装插件">Install plugin</span><svg><use href="#down"/></svg></a>
 <button id="watch"><svg><use href="#play"/></svg><span data-zh="观看演示">Watch demo</span><small>0:24</small></button>
-</div>
 <a class="star-link" href="https://github.com/HomyeeKing/orca-plugin-botmux" target="_blank" rel="noopener noreferrer">
+<img src="assets/github.svg" alt="" width="21" height="21">
+<span data-zh="GitHub Star">Star on GitHub</span>
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6.5 7.2 1-5.2 5 1.3 7-6.3-3.4-6.3 3.4 1.3-7-5.2-5 7.2-1Z"/></svg>
-<span data-zh="在 GitHub 上点星">Star on GitHub</span>
 </a>
+</div>
 </div>
 <figure class="product">
 <div class="window">
-<div class="bar"><b></b><b></b><b></b><span>Orca</span></div>
-<img id="screen" src="assets/list.png" alt="BotMux session list grouped by bot" width="870" height="1156" fetchpriority="high">
+<video id="preview" loop muted playsinline controls preload="metadata" width="1280" height="720" poster="assets/preview.jpg" aria-label="BotMux Chat demo"><source src="assets/preview.mp4" type="video/mp4"></video>
 </div>
-<figcaption><button id="prev" aria-label="Previous screenshot">←</button><span id="counter">01 / 05</span><span id="caption"></span><button id="next" aria-label="Next screenshot">→</button></figcaption>
 </figure></div>
 </section>
 <section class="wrap section" id="tour">
@@ -80,5 +79,5 @@
 </div></div></section>
 </main>
 <footer class="wrap"><span>BotMux Chat for Orca</span><a href="https://github.com/HomyeeKing/orca-plugin-botmux/issues" data-zh="反馈问题">Report an issue</a><a href="https://github.com/HomyeeKing/orca-plugin-botmux">GitHub ↗</a></footer>
-<dialog id="demo" aria-label="BotMux Chat demo"><button id="close" aria-label="Close">×</button><video controls playsinline preload="none" poster="assets/cover.jpg" src="assets/demo.mp4"></video><p data-zh="演示使用虚构会话数据">Demo uses fictional conversations.</p></dialog>
+<dialog id="demo" aria-label="BotMux Chat demo"><button id="close" aria-label="Close">×</button><video controls playsinline preload="none" poster="assets/cover.jpg" src="assets/demo.mp4?v=052"></video><p data-zh="演示使用虚构会话数据">Demo uses fictional conversations.</p></dialog>
 </body></html>

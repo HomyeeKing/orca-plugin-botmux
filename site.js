@@ -1,22 +1,5 @@
 const $=s=>document.querySelector(s)
-const shots=[
- ['list','Sessions','会话列表'],
- ['create','New session','新建会话'],
- ['reply','Conversation','继续对话'],
- ['hover','Quick actions','快捷操作'],
- ['complete','Completed','已完成']
-]
-let index=0,zh=(localStorage.getItem('lang')||navigator.language).startsWith('zh'),cli=false,timer
-function preview(step=0){
- index=(index+step+shots.length)%shots.length
- const [file,en,cn]=shots[index]
- $('#screen').src='assets/'+file+'.png'
- $('#screen').alt=$('#caption').textContent=zh?cn:en
- $('#counter').textContent='0'+(index+1)+' / 05'
-}
-$('#prev').onclick=()=>preview(-1)
-$('#next').onclick=()=>preview(1)
-$('#caption').setAttribute('aria-live','polite')
+let zh=(localStorage.getItem('lang')||navigator.language).startsWith('zh'),cli=false,timer
 const promptEn=`Install https://github.com/HomyeeKing/orca-plugin-botmux in Orca.
 Reuse any existing installation. Show me the requested permissions before approval.
 Open BotMux Chat and verify that sessions load without sending a message.`
@@ -50,18 +33,18 @@ function lang(){
   el.textContent=zh?el.dataset.zh:el.dataset.en
  }
  $('#lang span').textContent=zh?'EN':'中文'
- $('#prev').ariaLabel=zh?'上一张':'Previous screenshot'
- $('#next').ariaLabel=zh?'下一张':'Next screenshot'
  $('#close').ariaLabel=zh?'关闭':'Close'
- preview();snippet()
+ snippet()
 }
 $('#lang').onclick=()=>{zh=!zh;localStorage.setItem('lang',zh?'zh':'en');lang()}
 lang()
-const video=$('video'),dialog=$('#demo')
-$('#watch').onclick=()=>{dialog.showModal();video.play().catch(()=>{})}
+const video=$('#demo video'),dialog=$('#demo'),preview=$('#preview')
+let resume=false
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches)preview.play().catch(()=>{})
+$('#watch').onclick=()=>{resume=!preview.paused;preview.pause();dialog.showModal();video.currentTime=0;video.play().catch(()=>{})}
 $('#close').onclick=()=>dialog.close()
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
-dialog.onclose=()=>video.pause()
+dialog.onclose=()=>{video.pause();if(resume)preview.play().catch(()=>{})}
 function waves(){
  const canvas=$('#waves'),w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(devicePixelRatio,2)
  canvas.width=w*d;canvas.height=h*d
