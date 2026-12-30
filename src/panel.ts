@@ -1,0 +1,425 @@
+import Markdown from './vendor/markdown.js'
+import { layout } from './layout'
+
+import type { Session, Message, Requests } from './protocol'
+type Page = Requests['history']['output']
+type Draft = {
+  text:string; note?:string; fail?:boolean; sending?:boolean; mirror?:boolean; synced?:boolean
+  pending?:{since:number;text:string;requestId:string;last?:string;user?:string}
+  attempt?:{text:string;requestId:string}
+}
+type View = {
+  session:Session; draft:Draft; records:Map<string,Message>; before?:string|null
+  olderPages?:Set<string>; loading?:boolean; error?:string; stale?:boolean
+}
+
+const md = new Markdown({html:false,breaks:true,maxNesting:30}).disable(['image'])
+// Preserve link text without links, network access or navigation in the panel.
+md.renderer.rules.link_open = () => '<span class="ref">'
+md.renderer.rules.link_close = () => '</span>'
+document.body.innerHTML = layout
+const el = (id:string) => document.getElementById(id)!
+const mirror = el('mirror') as HTMLInputElement
+const input = el('draft') as HTMLTextAreaElement
+const search = el('search') as HTMLInputElement
+const log = el('history')
+const button = (id:string) => el(id) as HTMLButtonElement
+const node = <K extends keyof HTMLElementTagNameMap>(tag:K, cls='', text='') => {
+  const n = document.createElement(tag)
+  n.className = cls
+  n.textContent = text
+  return n
+}
+const reason = (e:unknown) => e instanceof Error ? e.message :
+  String((e as {message?:string})?.message || e || '未知错误')
+const time = (ms:number) => ms ? new Date(ms).toLocaleString('zh-CN',{
+  hour:'2-digit',minute:'2-digit',hour12:false,month:'2-digit',day:'2-digit'
+}) : ''
+let sessions:Session[] = [], host='', issue='', fetching=false
+let view:View | undefined
+const drafts = new Map<string,Draft>()
+
+function state(n:HTMLElement,s:Session) {
+  n.className = 'state ' + (s.alive ? s.busy ? 'busy':'online' : '')
+  n.textContent = s.status || (!s.alive ? '离线' : s.busy ? '运行中' : '空闲')
+  n.title = s.status
+}
+
+function scope(s:Session) {
+  return s.chatType==='p2p' ? '私聊' : s.chatType==='group' ? '群聊' : ''
+}
+let running=true
+const tabs=[button('running'),button('stopped')]
+function switchTab(index:number) {
+  running=index===0
+  tabs.forEach((tab,i)=>{
+    tab.setAttribute('aria-selected',String(i===index))
+    tab.tabIndex=i===index?0:-1
+  })
+  el('rows').setAttribute('aria-labelledby',tabs[index].id)
+  el('rows').scrollTop=0
+  list()
+}
+tabs.forEach((tab,index)=>{
+  tab.onclick=()=>switchTab(index)
+  tab.onkeydown=e=>{
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return
+    e.preventDefault()
+    const next=e.key==='Home'?0:e.key==='End'?1:1-index
+    switchTab(next)
+    tabs[next].focus()
+  }
+})
+const photos = new Map<string,{src:Promise<string>;until:number}>()
+function botAvatar(key:string,name:string){
+  const box=node('span','avatar',Array.from(name)[0].toUpperCase())
+  box.setAttribute('aria-hidden','true')
+  if(!key.startsWith('cli_'))return box
+  let cached=photos.get(key)
+  if(!cached || cached.until<Date.now()){
+    const src=orca.plugin.request('avatar',{botKey:key}).then(x=>x.src).catch(()=>'')
+    cached={src,until:Date.now()+300000}
+    photos.set(key,cached)
+  }
+  void cached.src.then(src=>{
+    if(!/^data:image\/(jpeg|png|webp);base64,/.test(src))return
+    const image=node('img')
+    image.alt=''
+    image.onload=()=>box.replaceChildren(image)
+    image.src=src
+  })
+  return box
+}
+const collapsed = new Set<string>()
+const searchCollapsed = new Set<string>()
+let lastQuery = ''
+const botTones = ['#59cbb6','#b09bea','#efaa78','#7bb4fa','#df90b6']
+const botColors = new Map<string,string>()
+function list() {
+  const term = search.value.trim().toLowerCase()
+  if (term!==lastQuery) searchCollapsed.clear()
+  lastQuery=term
+  const folded = term ? searchCollapsed : collapsed
+  const matches = sessions.filter(s=>[s.title,s.bot,s.cli,s.id].join(' ').toLowerCase().includes(term))
+  const online=matches.filter(s=>s.alive).length
+  el('onCount').textContent=String(online)
+  el('offCount').textContent=String(matches.length-online)
+  const filtered=matches.filter(s=>s.alive===running)
+  const rows = el('rows')
+  const fragment = document.createDocumentFragment()
+  if (!filtered.length) fragment.append(node('div','center',term ? '未找到匹配的会话' : issue ? '暂时无法读取会话' : running ? '暂无运行中的会话' : '暂无未运行的会话'))
+  const groups = new Map<string,Session[]>()
+  for (const s of filtered) {
+    const key=s.botKey || s.bot
+    if (!groups.has(key)) groups.set(key,[])
+    groups.get(key)!.push(s)
+  }
+  const focus = (document.activeElement as HTMLElement)?.dataset.focusKey
+  for (const [key,items] of groups) {
+    const group=node('section','bot-group')
+    const toggle=node('button','bot-heading')
+    const name=items[0].bot || 'BotMux'
+    const foldKey=String(running)+':'+key
+    const expanded=!folded.has(foldKey)
+    toggle.setAttribute('aria-expanded',String(expanded))
+    toggle.dataset.focusKey='bot:'+key
+    toggle.title=(expanded?'折叠 ':'展开 ')+name
+    if (!botColors.has(key)) botColors.set(key,botTones[botColors.size%botTones.length])
+    group.style.setProperty('--tone',botColors.get(key)!)
+    const avatar=botAvatar(key,name)
+    const count=node('small','',items.length+' 个会话')
+    toggle.append(avatar,node('strong','grow clip',name),count,node('span','arrow'))
+    toggle.onclick=()=>{
+      if (expanded) folded.add(foldKey)
+      else folded.delete(foldKey)
+      list()
+    }
+    group.append(toggle)
+    fragment.append(group)
+    if (!expanded) continue
+    for (const s of items) {
+      const row = node('button','row')
+      row.dataset.session = s.id
+      row.dataset.focusKey='session:'+s.id
+      row.title = [s.title,s.bot,s.id,s.reason].filter(Boolean).join(' · ')
+      const content = node('span','grow')
+      const meta = node('span','meta')
+      meta.append(node('span','clip',[scope(s),s.cli,s.id.slice(0,6)].filter(Boolean).join(' · ')))
+      content.append(node('span','clip',s.title || s.id),meta)
+      const badge = node('span')
+      state(badge,s)
+      row.append(content,badge)
+      row.onclick = () => openSession(s)
+      group.append(row)
+    }
+  }
+  rows.replaceChildren(fragment)
+  if (focus) Array.from(rows.querySelectorAll('button')).find(n=>n.dataset.focusKey===focus)?.focus({preventScroll:true})
+}
+function header() {
+  const s = view?.session
+  el('title').textContent = s ? s.title || s.id : 'BotMux'
+  el('sub').textContent = s ? [scope(s),s.bot,s.model || s.cli,s.id.slice(0,8)].filter(Boolean).join(' · ') : host || '正在连接…'
+  el('title').title = el('title').textContent || ''
+  el('sub').title = el('sub').textContent || ''
+  el('error').textContent = issue || view?.error || ''
+  el('logo').hidden = el('list').hidden = !!s
+  el('detail').hidden = el('back').hidden = el('status').hidden = !s
+  if (s) state(el('status'),s)
+  else return
+  const v = view!, d = v.draft
+  const unavailable = v.stale ? '会话绑定已变化，请返回列表重新打开' :
+    !s.alive ? s.reason || '会话离线，仅可查看历史' :
+    !s.canSend ? s.reason || '该会话暂不支持发送' : ''
+  mirror.checked=d.mirror===true
+  mirror.disabled=!!(d.sending || v.stale || (!s.canMirror && !mirror.checked) || !s.alive)
+  el('audience').textContent=!s.canMirror?'话题未确认':s.chatType==='group'?'群内可见':'仅此私聊'
+  el('delivery').textContent=mirror.checked?'由 '+s.bot+' 代发':s.canSend ? [scope(s),'飞书可能收到回复',s.busy ? '可能排队':'' ].filter(Boolean).join(' · ') : 'Shift + Enter 换行'
+  input.disabled = !!(d.sending || v.stale || !s.alive)
+  button('send').disabled = !!(unavailable || issue || v.error || v.before===undefined ||
+    d.sending || d.pending || !input.value.trim())
+  const feedback = el('feedback')
+  feedback.classList.toggle('fail',!!d.fail || !!v.stale)
+  feedback.textContent = (d.synced && !d.fail ? '提问已同步 · ' : '') + (v.stale ? unavailable : d.sending ? '正在提交…' : d.note || unavailable ||
+    (v.before===undefined ? '正在读取历史…' : '仅标注「飞书已投递」的回复已核对'))
+  button('older').hidden = !v.before
+  button('older').disabled = !!v.loading
+}
+function bottom() {
+  log.scrollTop = log.scrollHeight
+  el('jump').hidden = true
+}
+function openSession(session:Session) {
+  const key = JSON.stringify([host,session.id,session.binding])
+  const draft = drafts.get(key) || {text:''}
+  drafts.set(key,draft)
+  view = {session,draft,records:new Map()}
+  input.value = draft.text
+  el('messages').replaceChildren(node('div','center','正在读取历史…'))
+  el('jump').hidden = true
+  header()
+  resize()
+  void readPage(view)
+}
+
+function message(m:Message, s:Session) {
+  const n = node('article',m.role)
+  n.dataset.message = m.id
+  n.dataset.delivery = m.delivery || ''
+  if(m.delivery==='sent') n.classList.add('delivered')
+  const meta = node('div','meta')
+  const name = m.role==='user' ? (m.requestId?'你 · Orca':'用户') : s.bot || s.cli || '助手'
+  if(m.role==='assistant'&&s.botKey)meta.append(botAvatar(s.botKey,name))
+  meta.append(node('b','clip',name),node('span','',time(m.time)))
+  if(m.delivery==='sent') meta.append(node('span','', '飞书已投递'))
+  if (m.phase==='commentary') meta.append(node('span','','进度'))
+  const body = node('div','body')
+  // Raw HTML and images are disabled, code fences are escaped by markdown-it.
+  if (m.text.length > 100000) {
+    body.style.whiteSpace='pre-wrap'
+    body.textContent=m.text
+  } else body.innerHTML=md.render(m.text)
+  n.append(meta,body)
+  return n
+}
+
+function syncPending(d:Draft, records:Message[]) {
+  const p = d.pending
+  if (!p) return
+  if(Date.now()-p.since>120000){
+    d.pending=undefined
+    d.note='等待超过 2 分钟，仍会刷新。请先核对历史，勿重复发送。'
+    d.fail=true
+    return
+  }
+  const exact = records.findIndex(m=>m.role==='user' && m.requestId===p.requestId)
+  const start = exact>=0 ? exact : p.last ? records.findIndex(m=>m.id===p.last)+1 : 0
+  if (exact<0 && p.last && !start) return
+  for (let i=start;i<records.length;i++) {
+    const m = records[i]
+    if (m.role==='user') {
+      if (p.user && p.user!==m.id) {
+        d.pending=undefined
+        d.note='已出现另一条输入，请核对历史中的回复归属'
+        return
+      }
+      if (m.requestId===p.requestId) p.user=m.id
+    } else if (p.user) {
+      if(exact>0 && records.slice(0,exact).reverse().find(m=>m.role==='user'||m.phase==='final_answer')?.role==='user'){
+        d.note='有多条连续输入，请按历史核对回复顺序'
+        d.pending=undefined
+        return
+      }
+      if (m.phase==='commentary') { d.note='正在回复…'; continue }
+      if (m.delivery==='loading') { d.note='正在核对飞书回复…'; return }
+      d.note=m.delivery==='unavailable'?'本轮已结束，请在飞书核对回复':m.delivery==='sent'?'已收到回复 · 飞书已投递':'已收到回复'
+      d.pending=undefined
+      return
+    }
+  }
+}
+function draw(v:View, older:boolean, first:boolean) {
+  const records = [...v.records.values()]
+  // Offset is authoritative when the remote clock moves or multiple events share a timestamp.
+  records.sort((a,b)=>Number(a.id.split(':').at(-1))-Number(b.id.split(':').at(-1)) || a.time-b.time)
+  syncPending(v.draft, records)
+  const events = el('messages')
+  const old = new Map(Array.from(events.children).map(n=>[(n as HTMLElement).dataset.message,n]))
+  const anchored = log.scrollHeight-log.scrollTop-log.clientHeight < 55
+  const height=log.scrollHeight, top=log.scrollTop
+  // A progress line can be the exact text later delivered as a card.
+  const visible=records.filter((m,i)=>!(m.phase==='commentary' && records[i+1]?.delivery==='sent' && records[i+1].text.trim()===m.text.trim()))
+  if (visible.length) events.replaceChildren(...visible.map(m=>(old.get(m.id) as HTMLElement)?.dataset.delivery===(m.delivery||'')?old.get(m.id)!:message(m,v.session)))
+  else events.replaceChildren(node('div','center','尚无对话记录'))
+  if (older) log.scrollTop=top+log.scrollHeight-height
+  else if (first || anchored) bottom()
+  else {log.scrollTop=top;el('jump').hidden=false}
+}
+async function readPage(v:View, older=false) {
+  if (v.loading || v.stale || (older && !v.before)) return
+  v.loading=true
+  const {id,binding} = v.session
+  header()
+  try {
+    const get = (before?:string): Promise<Page> => orca.plugin.request('history',{id,binding,...(before?{before}:{})})
+    const first = v.before===undefined
+    const olderCursor=older ? v.before! : undefined
+    let page = await get(olderCursor)
+    if(olderCursor && page.messages.some(m=>m.delivery==='loading')) (v.olderPages??=new Set()).add(olderCursor)
+    if (view!==v || v.stale) return
+    const tail = [...page.messages]
+    // Recover messages missed during sleep or network interruptions.
+    while (!older && v.records.size && page.before && !page.messages.some(m=>v.records.has(m.id))) {
+      const cursor = page.before
+      page = await get(cursor)
+      if(page.messages.some(m=>m.delivery==='loading')) (v.olderPages??=new Set()).add(cursor)
+      if (view!==v || v.stale) return
+      if (page.before===cursor) throw new Error('历史分页未前进，请刷新')
+      tail.push(...page.messages)
+    }
+    if(!older && v.olderPages){
+      for(const cursor of v.olderPages){
+        const earlier=await get(cursor)
+        if(view!==v || v.stale)return
+        tail.push(...earlier.messages)
+        if(!earlier.messages.some(m=>m.delivery==='loading'))v.olderPages.delete(cursor)
+      }
+    }
+    const size=v.records.size
+    const changed=tail.some(m=>v.records.get(m.id)?.delivery!==m.delivery)
+    for (const m of tail) v.records.set(m.id,m)
+    if (first || older) v.before=page.before
+    v.error=''
+    header()
+    if (first || changed || size!==v.records.size) draw(v,older,first)
+    else if (v.draft.pending) syncPending(v.draft,[...v.records.values()].sort((a,b)=>a.time-b.time))
+  } catch(e) {
+    v.error='读取历史失败 · '+reason(e)
+    if (view===v && v.before===undefined) el('messages').replaceChildren()
+  } finally {
+    v.loading=false
+    if (view===v) header()
+  }
+}
+
+async function refresh() {
+  if (fetching) return
+  fetching=button('refresh').disabled=true
+  try {
+    const next=await orca.plugin.request('sessions',{})
+    const changed=JSON.stringify(sessions)!==JSON.stringify(next.sessions)
+    const update=!!issue || !host || changed
+    if (view) {
+      const s=next.sessions.find(s=>s.id===view!.session.id)
+      if (!s || s.binding!==view.session.binding || next.host!==host) view.stale=true
+      else view.session=s
+    }
+    sessions=next.sessions
+    host=next.host
+    issue=''
+    if (update) list()
+    el('synced').textContent='更新于 '+new Date().toLocaleTimeString('zh-CN',{hour12:false})
+  } catch(e) {
+    issue='刷新失败 · '+reason(e)
+    if (!sessions.length) list()
+  } finally {
+    fetching=button('refresh').disabled=false
+    header()
+  }
+}
+
+// Sandbox frames can lack crypto.randomUUID, even with getRandomValues.
+function newId() {
+  const bytes=crypto.getRandomValues(new Uint8Array(16))
+  bytes[6]=(bytes[6]&15)|64
+  bytes[8]=(bytes[8]&63)|128
+  return Array.from(bytes,(b,i)=>([4,6,8,10].includes(i)?'-':'')+b.toString(16).padStart(2,'0')).join('')
+}
+
+async function submit() {
+  if (!view || button('send').disabled) return
+  const v=view, d=v.draft, {id,binding}=v.session
+  const text=d.text.trim()
+  if (!text || d.sending || d.pending) return
+  if (d.attempt?.text!==text) d.attempt={text,requestId:newId()}
+  const last=el('messages').lastElementChild?.getAttribute('data-message') || undefined
+  d.sending=true
+  d.synced=false
+  d.fail=false
+  header()
+  try {
+    const result=await orca.plugin.request('send',{id,binding,...d.attempt,mirror:d.mirror===true},{timeoutMs:45000})
+    if (result.status!=='submitted') throw new Error(result.message || '提交未确认')
+    d.pending={since:Date.now(),text,last,requestId:d.attempt.requestId}
+    d.text=''
+    d.attempt=undefined
+    d.synced=d.mirror===true
+    if(v.session.chatType==='group')d.mirror=false
+    d.note=result.message?.replace(/^提问已同步至飞书 · /,'') || '已提交，等待回复…'
+    if (view?.draft===d) {input.value='';resize();bottom()}
+  } catch(e) {
+    d.note='提交未确认 · '+reason(e)
+    d.fail=true
+  } finally {
+    d.sending=false
+    header()
+    if (view?.draft===d) void readPage(view)
+  }
+}
+function resize() {
+  input.style.height='auto'
+  input.style.height=Math.max(42,input.scrollHeight)+'px'
+}
+el('back').onclick=()=>{view=undefined;header()}
+el('refresh').onclick=()=>{void refresh();if(view)void readPage(view)}
+el('older').onclick=()=>{if(view)void readPage(view,true)}
+el('jump').onclick=bottom
+log.onscroll=()=>{if(log.scrollHeight-log.scrollTop-log.clientHeight<40)el('jump').hidden=true}
+mirror.onchange=()=>{
+  if(!view)return
+  view.draft.mirror=mirror.checked
+  header()
+}
+search.oninput=list
+input.oninput=()=>{
+  if (!view) return
+  const d=view.draft
+  d.text=input.value
+  if (!d.pending) {d.note='';d.fail=false;d.synced=false}
+  resize();header()
+}
+input.onkeydown=e=>{
+  if (e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229) {
+    e.preventDefault()
+    if (!e.repeat) void submit()
+  }
+}
+document.querySelector('form')!.onsubmit=e=>{e.preventDefault();void submit()}
+void refresh()
+function poll(){
+  if (document.hidden && !view?.draft.pending && !Array.from(view?.records.values()||[]).some(m=>m.delivery==='loading')) return
+  void refresh()
+  if(view) void readPage(view)
+}
+document.addEventListener('visibilitychange',poll)
+setInterval(poll,3000)

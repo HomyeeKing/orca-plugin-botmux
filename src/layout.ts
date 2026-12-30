@@ -1,0 +1,124 @@
+/** Static template only. All remote text is assigned with textContent or escaped by Markdown. */
+export const layout = `
+<style>
+:root{--ink:var(--orca-foreground,#eaecee);--bg:var(--orca-background,#17191c);--line:color-mix(in srgb,var(--ink) 11%,transparent);--muted:color-mix(in srgb,var(--ink) 65%,var(--bg));--soft:color-mix(in srgb,var(--ink) 5%,var(--bg));--green:#55d2ad;--accent:#6edec1;--warning:#f4ae84}
+:root.light{--green:#097857;--accent:#086852;--warning:#ad441b}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+[hidden]{display:none!important}
+body{margin:0;font:13px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:var(--ink);background:var(--bg);height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit;border:none;background:none;min-width:0;padding:0}
+button{cursor:pointer;transition:background .15s}button:disabled{cursor:default;opacity:.5}
+button:not(:disabled):hover{background:var(--soft)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+input:focus,textarea:focus{outline:none}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header,.row,footer,label,.meta,.tools{display:flex;align-items:center;gap:9px}
+header{padding:12px 13px;min-height:56px;border-bottom:1px solid var(--line);flex:none}
+.grow{min-width:0;flex:1}
+small,.meta,.tools,.center,footer{color:var(--muted);font-size:11.5px}
+strong{font-weight:600;font-size:14px}
+.clip{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.icon,.avatar{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:9px}
+#logo{background:#76dfbe;color:#102920}
+#logo svg{width:20px;height:20px}
+#error,#feedback{overflow-wrap:anywhere;max-height:6em;overflow:auto;color:var(--warning);font-size:12px}
+#error:not(:empty){padding:8px 14px;background:var(--soft)}
+#list,#detail{flex:1;min-height:0;display:flex;flex-direction:column}
+label{margin:13px 13px 0;background:var(--soft);border:1px solid var(--line);padding:7px 10px;border-radius:9px;color:var(--muted)}
+label:focus-within,.editor:focus-within{border-color:var(--accent)}
+input{color:var(--ink);width:100%}
+.tools{justify-content:space-between;margin:13px 15px 5px;font-weight:500;font-variant-numeric:tabular-nums}
+#rows,#history{flex:1;overflow:auto;overscroll-behavior:contain;padding:0 7px 10px;min-height:0}
+.tabs{display:flex;margin:10px 13px 5px;border-bottom:1px solid var(--line);gap:10px}
+.tabs button{display:flex;align-items:center;justify-content:center;gap:7px;flex:1;color:var(--muted);padding:6px 0 9px;border-bottom:2px solid transparent;font-weight:500}
+.tabs button[aria-selected=true]{color:var(--accent);border-color:currentColor}
+.tabs span{font-size:11px;font-variant-numeric:tabular-nums;border-radius:10px;background:color-mix(in srgb,currentColor 10%,transparent);padding:0 6px}
+.bot-group{margin-top:6px}
+.bot-heading{display:flex;align-items:center;gap:9px;width:100%;padding:7px 12px 7px 8px;text-align:left;border-radius:9px;background:color-mix(in srgb,var(--tone) 7%,transparent)}
+.bot-heading strong{font-size:13px}
+.bot-heading small{font-variant-numeric:tabular-nums;white-space:nowrap}
+.bot-heading .arrow{height:7px;width:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin:0 2px 0 0;flex:none}
+.bot-heading[aria-expanded=true] .arrow{transform:rotate(45deg);margin-bottom:3px}
+.avatar{color:color-mix(in srgb,var(--tone) 76%,var(--ink));background:color-mix(in srgb,var(--tone) 17%,transparent);font-weight:600;font-size:13px;width:25px;height:25px;border-radius:7px}
+.avatar{overflow:hidden;border-radius:50%;flex:none;--tone:var(--accent)}
+.bot-heading .avatar{--tone:inherit;width:29px;height:29px}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.meta .avatar{width:20px;height:20px;font-size:10px}
+.row{width:100%;text-align:left;padding:9px 10px 9px 20px;gap:10px;border-radius:9px}
+.row+.row{position:relative}
+.row+.row:before{content:"";position:absolute;top:0;left:20px;right:10px;height:1px;background:var(--line)}
+.row .clip{font-size:13px;font-weight:500}
+.meta{gap:7px;margin-top:3px}
+.meta .clip{font-weight:400;font-size:11.5px}
+.state{display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:11px;color:var(--muted)}
+.state:before{content:"";border-radius:50%;height:6px;width:6px;background:currentColor}
+.online{color:var(--green)}.busy{color:var(--warning)}
+.center{text-align:center;padding:26px 12px}
+footer{padding:9px 14px;border-top:1px solid var(--line);justify-content:space-between}
+#history{padding:12px 15px;overflow-anchor:none;user-select:text}
+#older,#jump{display:block;margin:0 auto 16px;border:1px solid var(--line);border-radius:16px;color:var(--muted);font-size:11px;padding:5px 12px}
+#jump{margin:3px auto}
+article{margin:0 0 21px;display:flex;flex-direction:column;gap:5px}
+article.user{align-items:flex-end}
+article .meta{font-size:11px}article b{font-weight:600;color:var(--accent)}.user b{color:var(--muted)}
+.body{max-width:100%;overflow-wrap:anywhere;line-height:1.7}
+.user .body{padding:9px 13px;background:var(--soft);border-radius:14px 3px 14px 14px;max-width:93%}
+.body>:first-child{margin-top:0}.body>:last-child{margin-bottom:0}
+.body p,.body ul,.body ol,.body pre,.body blockquote{margin:8px 0}
+.body ul,.body ol{padding-left:21px}
+.body h1,.body h2,.body h3,.body h4{font-size:14px;margin:14px 0 5px}
+.body code{font:12px/1.6 ui-monospace,Menlo,monospace;background:var(--soft);border-radius:4px;padding:1px 4px}
+.body pre,.body table{display:block;overflow:auto;max-width:100%;border:1px solid var(--line);border-radius:9px;background:var(--soft);border-collapse:collapse}
+.body pre{padding:10px}.body pre code{padding:0;background:none}
+.body td,.body th{padding:5px 8px;border:1px solid var(--line)}
+.body blockquote{padding-left:10px;border-left:3px solid var(--line);color:var(--muted)}
+.body .ref{color:var(--accent)}
+form{padding:8px 12px 12px;border-top:1px solid var(--line)}
+#feedback{color:var(--muted);margin:0 2px 7px}
+.sync-line{display:flex;align-items:center;gap:7px;margin:0 1px 8px;padding:0;border:0;background:none;cursor:pointer;font-size:12px}
+.sync-line input{appearance:none;width:26px;height:15px;flex:none;cursor:pointer;background:color-mix(in srgb,var(--ink) 24%,transparent);border-radius:10px;padding:2px;margin:0}
+.sync-line input::before{content:"";display:block;width:11px;height:11px;border-radius:50%;background:var(--bg);transition:transform .15s}
+.sync-line input:checked{background:var(--accent)}
+.sync-line input:checked::before{transform:translateX(11px)}
+.sync-line:has(:checked){color:var(--accent)}
+.sync-line input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sync-line input:disabled{opacity:.55;cursor:default}
+.sync-line small{margin-left:auto;color:var(--muted)}
+#feedback.fail{color:var(--warning)}
+.editor{border:1px solid var(--line);border-radius:13px;background:var(--soft);padding:10px}
+textarea{resize:none;display:block;width:100%;min-height:42px;max-height:145px;overflow:auto}
+.editor .tools{margin:5px 0 0;gap:6px;font-size:11px}
+#send{background:var(--accent);color:var(--bg);display:flex;gap:4px;align-items:center;padding:6px 11px;border-radius:8px;font-size:12px;font-weight:600;white-space:nowrap;flex:none}
+#send:hover:not(:disabled){filter:brightness(1.1)}
+@media(max-width:275px){.avatar,#logo{display:none}.row+.row:before{left:8px}.row{gap:5px}#send svg{display:none}.editor .tools span{font-size:10px}}
+</style>
+<header>
+ <button id="back" class="icon" title="返回会话列表" aria-label="返回会话列表" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+ <span class="icon" id="logo"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="5"/><path d="M12 6V3M8.5 12v2m7-2v2"/></svg></span>
+ <div class="grow"><strong id="title" class="clip">BotMux</strong><small class="clip" id="sub">正在连接…</small></div>
+ <span class="state" id="status" hidden></span>
+ <button id="refresh" class="icon" aria-label="刷新" title="刷新"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-.8 6M20 4v6h-6"/></svg></button>
+</header>
+<div id="error" role="alert"></div>
+<section id="list">
+ <label><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input id="search" type="search" placeholder="搜索会话或机器人" aria-label="搜索会话或机器人"></label>
+ <div role="tablist" class="tabs" aria-label="会话状态">
+  <button id="running" role="tab" aria-controls="rows" aria-selected="true">运行中 <span id="onCount">–</span></button>
+  <button id="stopped" role="tab" aria-controls="rows" aria-selected="false" tabindex="-1">未运行 <span id="offCount">–</span></button>
+ </div>
+ <div id="rows" role="tabpanel" aria-labelledby="running"><div class="center">正在加载会话…</div></div>
+ <footer><span>BotMux 会话</span><span id="synced"></span></footer>
+</section>
+<section id="detail" hidden>
+ <div id="history" role="log" aria-label="会话消息" tabindex="0">
+  <button id="older" hidden>加载更早的消息</button><div id="messages"></div>
+ </div>
+ <button id="jump" hidden>查看新消息 ↓</button>
+ <form>
+  <div id="feedback" role="status"></div>
+  <label class="sync-line"><input type="checkbox" role="switch" id="mirror" aria-label="同步提问到飞书">同步提问到飞书<small id="audience"></small></label>
+  <div class="editor"><textarea rows="2" id="draft" aria-label="输入消息" placeholder="继续这段对话…" disabled></textarea>
+   <div class="tools"><span id="delivery">Shift + Enter 换行</span><button id="send" disabled>发送<svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div>
+  </div>
+ </form>
+</section>`
