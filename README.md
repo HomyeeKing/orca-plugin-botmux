@@ -2,6 +2,12 @@
 
 Browse existing BotMux conversations in Orca’s right sidebar and continue a live Codex session with its original context. Connect to BotMux on your machine or over SSH. The panel currently uses Chinese labels.
 
+<p align="center">
+  <a href="docs/images/botmux-sidebar.png">
+    <img src="docs/images/botmux-sidebar.png" width="420" alt="BotMux Chat in Orca’s right sidebar, showing seven running sessions grouped by bot and one inactive session in a separate tab">
+  </a>
+</p>
+
 ## Install with an agent
 
 Copy this prompt into an agent that can run commands on the machine hosting Orca.
