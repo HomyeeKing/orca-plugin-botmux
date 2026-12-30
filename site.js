@@ -1,16 +1,25 @@
 const $=s=>document.querySelector(s)
 let zh=(localStorage.getItem('lang')||navigator.language).startsWith('zh'),cli=false,timer
-const promptEn=`Install https://github.com/HomyeeKing/orca-plugin-botmux in Orca.
-Reuse any existing installation. Show me the requested permissions before approval.
-Open BotMux Chat and verify that sessions load without sending a message.`
-const promptZh=`请在 Orca 中安装 https://github.com/HomyeeKing/orca-plugin-botmux
-如果已经安装，请复用现有版本。批准前请向我展示所需权限。
-打开 BotMux Chat，检查会话列表能否加载，不要发送测试消息。`
+const installPrompt=`Install BotMux Chat for Orca from https://github.com/HomyeeKing/orca-plugin-botmux
+
+1. Run orca plugin list --json. Reuse an existing BotMux Chat installation.
+   Otherwise run orca plugin install HomyeeKing/orca-plugin-botmux --json
+   and show me the requested permissions before approval.
+2. Check ~/.config/orca-plugin-botmux/ssh-host on the Orca computer.
+   Use the saved SSH alias. If the file is missing or empty, start locally.
+3. On that host, look for ~/.botmux/bin/botmux first, then command -v botmux.
+   Check Node.js 22+ (including Orca’s remote runtime under ~/.orca-remote/runtimes/).
+   Run the detected CLI with status --json, list --json and observe.
+   Report only the connection status and session count. Never print secrets or chats.
+4. If unavailable, list SSH targets with orca host list --json and ask me
+   which host to use. Switch via the host menu under BotMux. Do not scan hosts.
+5. Open BotMux Chat and verify the list loads. Do not send messages, restart
+   BotMux or change its settings.`
 function snippet(){
  clearTimeout(timer)
  $('#agent').setAttribute('aria-pressed',String(!cli))
  $('#cli').setAttribute('aria-pressed',String(cli))
- $('#snippet').textContent=cli?'orca plugin install HomyeeKing/orca-plugin-botmux --json':zh?promptZh:promptEn
+ $('#snippet').textContent=cli?'orca plugin install HomyeeKing/orca-plugin-botmux --json':installPrompt
  $('#copyBtn span').textContent=cli?(zh?'复制命令':'Copy command'):(zh?'复制提示词':'Copy prompt')
 }
 $('#agent').onclick=()=>{cli=false;snippet()}
