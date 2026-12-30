@@ -60,21 +60,138 @@ function icon(path:string){
   svg.append(line)
   return svg
 }
+const picker=button('host-picker')
+const menu=el('host-menu') as HTMLDialogElement
+const hostNote=el('host-note')
+let epoch=0, switching=false, menuRequest=0
+const machinePath='M3 4h18v12H3zM12 16v4m-5 0h10'
+const serverPath='M3 3h18v7H3zM3 14h18v7H3zM7 6.5h.1M7 17.5h.1'
+
+function resetHost(next:string){
+  epoch++
+  fetching=button('refresh').disabled=false
+  host=next
+  issue=''
+  view=undefined
+  sessions=[]
+  photos.clear()
+  botColors.clear()
+  collapsed.clear()
+  searchCollapsed.clear()
+  changing.clear()
+  search.value=input.value=''
+  el('messages').replaceChildren()
+  el('row-error').hidden=true
+  el('synced').textContent=''
+  dialog.close()
+  menu.close()
+  switchTab(0)
+}
+
+function emptyState(){
+  const box=node('div','host-empty')
+  const title=issue?'无法连接 BotMux':'当前环境暂无会话'
+  const hint=issue || '已连接 '+host+'。在飞书中发起对话后，会话会自动出现在这里。'
+  const choose=node('button','','切换环境'), retry=node('button','',issue?'重试':'刷新')
+  const tools=node('div','tools')
+  choose.id='empty-hosts'
+  retry.id='empty-retry'
+  choose.onclick=()=>void showHosts()
+  retry.onclick=()=>void refresh()
+  tools.append(choose,retry)
+  box.append(icon(issue?'M12 4 2 21h20zM12 10v4m0 3h.1':'M4 4h16v13H9l-5 4z'),node('strong','',title),node('small','',hint),tools)
+  return box
+}
+
+async function showHosts(){
+  if(switching || menu.open || view)return
+  const seq=++menuRequest, options=el('host-options')
+  options.replaceChildren()
+  hostNote.className=''
+  hostNote.textContent='正在读取环境…'
+  picker.setAttribute('aria-expanded','true')
+  menu.showModal()
+  try{
+    const {current,hosts}=await orca.plugin.request('hosts',{})
+    if(!menu.open || seq!==menuRequest)return
+    if(host && current!==host){
+      resetHost(current)
+      el('rows').replaceChildren(node('div','center','环境已在其他面板切换，正在刷新…'))
+      header()
+      void refresh()
+      return
+    }
+    if(!host){host=current;header()}
+    hostNote.textContent=hosts.some(h=>!h.local)?'':'SSH 主机来自 ~/.ssh/config。'
+    for(const h of hosts){
+      const row=node('button','host-option')
+      const active=h.name===current
+      row.dataset.host=h.name
+      row.setAttribute('aria-current',String(active))
+      row.title=active?'刷新 '+h.name:h.name
+      const status=h.missing?'未找到 BotMux':h.connected===true?'已连接':h.connected===false?'未连接':h.local?'本地':'SSH'
+      row.append(icon(h.local?machinePath:serverPath),node('span','grow clip',h.name),node('small',h.missing?'absent':'',status))
+      if(active)row.append(icon('M4 12l5 5L20 6'))
+      row.onclick=async()=>{
+        if(switching)return
+        if(active){menu.close();void refresh();return}
+        switching=true
+        epoch++
+        changing.clear()
+        fetching=false
+        button('refresh').disabled=button('host-close').disabled=true
+        options.querySelectorAll('button').forEach(b=>b.disabled=true)
+        hostNote.className=''
+        hostNote.textContent='正在连接 '+h.name+'…'
+        try{
+          const result=await orca.plugin.request('switchHost',{host:h.name,from:current},{timeoutMs:30000})
+          if(result.host!==h.name)throw Error('环境已变化，请刷新。')
+          resetHost(result.host)
+          acceptSessions(result)
+        }catch(e){
+          hostNote.className='fail'
+          hostNote.textContent=reason(e)
+        }finally{
+          switching=false
+          button('refresh').disabled=button('host-close').disabled=false
+          options.querySelectorAll('button').forEach(b=>b.disabled=false)
+          header()
+        }
+      }
+      options.append(row)
+    }
+  }catch(e){
+    if(seq===menuRequest){hostNote.className='fail';hostNote.textContent=reason(e)}
+  }
+}
+picker.onclick=()=>void showHosts()
+button('host-close').onclick=()=>menu.close()
+menu.onclose=()=>picker.setAttribute('aria-expanded','false')
+menu.oncancel=e=>{if(switching)e.preventDefault()}
+menu.onclick=e=>{
+  if(switching || e.target!==menu)return
+  const r=menu.getBoundingClientRect()
+  if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)menu.close()
+}
+
 const changing=new Set<string>()
 async function complete(s:Session){
-  if(changing.has(s.id))return
+  if(issue || switching || changing.has(s.id))return
+  const at=epoch
   changing.add(s.id)
   el('row-error').hidden=true
   const {id,binding}=s
   try{
-    const result=await orca.plugin.request('complete',{id,binding,completed:!s.completed})
+    const result=await orca.plugin.request('complete',{host,id,binding,completed:!s.completed})
+    if(at!==epoch)return
     const current=sessions.find(row=>row.id===id && row.binding===binding)
     if(current)current.completed=result.completed
     list()
   }catch(e){
+    if(at!==epoch)return
     el('row-error').textContent=reason(e)
     el('row-error').hidden=false
-  }finally{changing.delete(id)}
+  }finally{if(at===epoch)changing.delete(id)}
 }
 function switchTab(index:number) {
   tabIndex=index
@@ -103,7 +220,7 @@ function botAvatar(key:string,name:string){
   if(!key.startsWith('cli_'))return box
   let cached=photos.get(key)
   if(!cached || cached.until<Date.now()){
-    const src=orca.plugin.request('avatar',{botKey:key}).then(x=>x.src).catch(()=>'')
+    const src=orca.plugin.request('avatar',{host,botKey:key}).then(x=>x.src).catch(()=>'')
     cached={src,until:Date.now()+300000}
     photos.set(key,cached)
   }
@@ -135,7 +252,8 @@ function list() {
   const filtered=matches.filter(s=>statusTab(s)===tabIndex)
   const rows = el('rows')
   const fragment = document.createDocumentFragment()
-  if (!filtered.length) fragment.append(node('div','center',term ? '未找到匹配的会话' : issue ? '暂时无法读取会话' : ['暂无运行中的会话','暂无未运行的会话','暂无已完成的会话'][tabIndex]))
+  if (!sessions.length && (issue || host)) fragment.append(emptyState())
+  else if (!filtered.length) fragment.append(node('div','center',term ? '未找到匹配的会话' : issue ? '暂时无法读取会话' : ['暂无运行中的会话','暂无未运行的会话','暂无已完成的会话'][tabIndex]))
   const groups = new Map<string,Session[]>()
   for (const s of filtered) {
     const key=s.botKey || s.bot
@@ -214,10 +332,14 @@ function list() {
 function header() {
   const s = view?.session
   el('title').textContent = s ? s.title || s.id : 'BotMux'
-  el('sub').textContent = s ? [scope(s),s.bot,s.model || s.cli,s.id.slice(0,8)].filter(Boolean).join(' · ') : host || '正在连接…'
+  picker.hidden=!!s
+  el('host-name').textContent=host || (issue?'选择环境':'正在连接…')
+  picker.title='切换环境 · '+(host||'BotMux')
+  el('sub').hidden=!s
+  el('sub').textContent = s ? [scope(s),s.bot,s.model || s.cli,s.id.slice(0,8)].filter(Boolean).join(' · ') : ''
   el('title').title = el('title').textContent || ''
   el('sub').title = el('sub').textContent || ''
-  el('error').textContent = issue || view?.error || ''
+  el('error').textContent = (s || sessions.length) ? issue || view?.error || '' : ''
   el('logo').hidden = el('list').hidden = !!s
   button('rename').disabled=!!(view?.stale || issue)
   el('rename').hidden = el('detail').hidden = el('back').hidden = el('status').hidden = !s
@@ -343,7 +465,8 @@ async function readPage(v:View, older=false) {
   const {id,binding} = v.session
   header()
   try {
-    const get = (before?:string): Promise<Page> => orca.plugin.request('history',{id,binding,...(before?{before}:{})})
+    const origin=host
+    const get = (before?:string): Promise<Page> => orca.plugin.request('history',{host:origin,id,binding,...(before?{before}:{})})
     const first = v.before===undefined
     const olderCursor=older ? v.before! : undefined
     let page = await get(olderCursor)
@@ -385,13 +508,10 @@ async function readPage(v:View, older=false) {
   }
 }
 
-async function refresh() {
-  if (fetching) return
-  fetching=button('refresh').disabled=true
-  try {
-    const next=await orca.plugin.request('sessions',{})
+function acceptSessions(next:Requests['sessions']['output']){
+    if(host && host!==next.host)resetHost(next.host)
     const changed=JSON.stringify(sessions)!==JSON.stringify(next.sessions)
-    const update=!!issue || !host || changed
+    const update=!!issue || !host || changed || !sessions.length && !el('rows').querySelector('.host-empty')
     if (view) {
       const s=next.sessions.find(s=>s.id===view!.session.id)
       const v=view
@@ -409,11 +529,29 @@ async function refresh() {
     issue=''
     if (update) list()
     el('synced').textContent='更新于 '+new Date().toLocaleTimeString('zh-CN',{hour12:false})
+}
+
+async function refresh() {
+  if (fetching || switching) return
+  fetching=button('refresh').disabled=true
+  const at=epoch
+  try {
+    const next=await orca.plugin.request('sessions',{})
+    if(at===epoch)acceptSessions(next)
   } catch(e) {
-    issue='刷新失败 · '+reason(e)
-    if (!sessions.length) list()
+    if(at!==epoch)return
+    const previous=issue
+    const error=reason(e)
+    if(!host || error!==previous){
+      const info=await orca.plugin.request('hosts',{}).catch(()=>null)
+      if(at!==epoch)return
+      if(info && host && host!==info.current)resetHost(info.current)
+      else if(info)host=info.current
+    }
+    issue=error
+    if (!sessions.length && (!previous || issue!==previous || at!==epoch)) list()
   } finally {
-    fetching=button('refresh').disabled=false
+    if(!switching && at===epoch)fetching=button('refresh').disabled=false
     header()
   }
 }
@@ -432,7 +570,7 @@ const titleField=el('session-title') as HTMLInputElement
 const firstField=el('first-message') as HTMLTextAreaElement
 const feishu=el('feishu') as HTMLInputElement
 function manage(session:Session, creating:boolean) {
-  const {botKey,id,binding}=session, originalHost=host
+  const {botKey,id,binding}=session, originalHost=host, at=epoch
   const form=el('manage-form') as HTMLFormElement
   const apply=button('apply'), cancel=button('cancel'), note=el('manage-note')
   let attempt:{key:string;requestId:string}|undefined
@@ -471,7 +609,8 @@ function manage(session:Session, creating:boolean) {
     note.textContent=creating?'正在创建会话…':'正在保存…'
     try {
       if(!creating){
-        const result=await orca.plugin.request('rename',{id,binding,title})
+        const result=await orca.plugin.request('rename',{host:originalHost,id,binding,title})
+        if(at!==epoch)return
         const row=sessions.find(s=>s.id===id && s.binding===binding)
         if(row && originalHost===host)row.title=result.title
         dialog.close()
@@ -484,11 +623,14 @@ function manage(session:Session, creating:boolean) {
       const mode=feishu.checked?'feishu':'independent'
       const text=firstField.value.trim(), key=JSON.stringify([mode,title,text])
       if(key!==attempt?.key)attempt={key,requestId:newId()}
-      const result=await orca.plugin.request('create',{botKey,mode,title,text,requestId:attempt.requestId},{timeoutMs:65000})
+      const result=await orca.plugin.request('create',{host:originalHost,botKey,mode,title,text,requestId:attempt.requestId},{timeoutMs:65000})
+      if(at!==epoch)return
       note.textContent=result.message
       for(let i=0;i<8;i++){
         if(i)await new Promise(resolve=>setTimeout(resolve,1200))
+        if(at!==epoch)return
         await refresh()
+        if(at!==epoch)return
         if(!result.id || host!==originalHost)break
         const created=sessions.find(s=>s.id===result.id && s.botKey===botKey)
         if(created){
@@ -504,6 +646,7 @@ function manage(session:Session, creating:boolean) {
       cancel.textContent='返回列表'
       cancel.disabled=false
     }catch(e){
+      if(at!==epoch)return
       note.textContent=reason(e)
       fields.disabled=apply.disabled=cancel.disabled=false
     }
@@ -525,7 +668,7 @@ async function submit() {
   d.fail=false
   header()
   try {
-    const result=await orca.plugin.request('send',{id,binding,...d.attempt,mirror:d.mirror===true && v.session.chatType!=='independent'},{timeoutMs:45000})
+    const result=await orca.plugin.request('send',{host,id,binding,...d.attempt,mirror:d.mirror===true && v.session.chatType!=='independent'},{timeoutMs:45000})
     if (result.status!=='submitted') throw new Error(result.message || '提交未确认')
     d.pending={since:Date.now(),text,last,requestId:d.attempt.requestId}
     d.text=''
@@ -574,7 +717,7 @@ input.onkeydown=e=>{
 document.querySelector<HTMLFormElement>('#detail form')!.onsubmit=e=>{e.preventDefault();void submit()}
 void refresh()
 function poll(){
-  if (document.hidden && !view?.draft.pending && !Array.from(view?.records.values()||[]).some(m=>m.delivery==='loading')) return
+  if (switching || menu.open || (document.hidden && !view?.draft.pending && !Array.from(view?.records.values()||[]).some(m=>m.delivery==='loading'))) return
   void refresh()
   if(view) void readPage(view)
 }

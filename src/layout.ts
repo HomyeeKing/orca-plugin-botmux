@@ -132,15 +132,38 @@ textarea{resize:none;display:block;width:100%;min-height:42px;max-height:145px;o
 #manage .actions button{padding:7px 13px;border-radius:8px}
 #manage-note{font-size:12px;color:var(--warning);overflow-wrap:anywhere}
 #manage-note:not(:empty){margin-top:10px}
+#host-picker{display:flex;align-items:center;max-width:100%;gap:4px;font-size:12px;color:var(--muted);border-radius:5px}
+#host-picker:is(:hover,[aria-expanded=true]){color:var(--accent)}
+#host-picker svg{width:13px;height:13px}
+#host-menu{position:fixed;inset:56px auto auto min(46px,10vw);margin:0;width:min(308px,86vw);max-height:calc(100% - 68px);overflow:auto;padding:5px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 36px #0005}
+#host-menu::backdrop{background:#0002}
+#host-menu .tools{margin:0 2px 3px 10px}
+.host-option{display:flex;align-items:center;gap:9px;border-radius:8px;width:100%;padding:9px 10px;text-align:left}
+.host-option[aria-current=true]{background:var(--soft);color:var(--accent)}
+.host-option small{font-size:11px;white-space:nowrap}
+.host-option .absent,#host-note.fail{color:var(--warning)}
+#host-note{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+#host-note:not(:empty){padding:9px}
+.host-empty{padding:clamp(18px,9vh,72px) 14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:9px}
+.host-empty>svg{width:30px;height:30px;color:var(--accent)}
+.host-empty small{font-size:12px;max-width:290px;overflow-wrap:anywhere}
+.host-empty .tools{margin:6px 0 0;flex-wrap:wrap;justify-content:center}
+.host-empty button{border-radius:8px;padding:6px 11px;color:var(--ink);font-size:12px;border:1px solid var(--line)}
+.host-empty button:first-child{color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent)}
 </style>
 <header>
  <button id="back" class="icon" title="返回会话列表" aria-label="返回会话列表" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
  <span class="icon" id="logo"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="5"/><path d="M12 6V3M8.5 12v2m7-2v2"/></svg></span>
- <div class="grow"><strong id="title" class="clip">BotMux</strong><small class="clip" id="sub">正在连接…</small></div>
+ <div class="grow"><strong id="title" class="clip">BotMux</strong><button id="host-picker" aria-haspopup="dialog" aria-expanded="false" aria-controls="host-menu" title="切换环境"><span id="host-name" class="clip">正在连接…</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><small class="clip" id="sub" hidden></small></div>
  <button id="rename" class="icon" title="重命名会话" aria-label="重命名会话" hidden><svg viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-1L21 6a2.8 2.8 0 0 0-4-4L4 15z"/></svg></button>
  <span class="state" id="status" hidden></span>
  <button id="refresh" class="icon" aria-label="刷新" title="刷新"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-.8 6M20 4v6h-6"/></svg></button>
 </header>
+<dialog id="host-menu" aria-labelledby="host-label">
+ <div class="tools"><span id="host-label">选择 BotMux 环境</span><button class="icon" id="host-close" aria-label="关闭环境列表"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
+ <div id="host-options"></div>
+ <div id="host-note" role="status"></div>
+</dialog>
 <div id="error" role="alert"></div>
 <section id="list">
  <label><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input id="search" type="search" placeholder="搜索会话或机器人" aria-label="搜索会话或机器人"></label>

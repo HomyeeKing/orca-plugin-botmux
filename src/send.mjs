@@ -1,3 +1,4 @@
+import {botmux} from './cli.mjs'
 // Runs only on the BotMux host. Never transport Dashboard URLs or credentials
 // to Orca. No tmux input, headless fallback, agent restart, or HTTP retry.
 import { execFile } from 'node:child_process'
@@ -15,7 +16,7 @@ const idPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i
 
 /** @param {string[]} args */
 async function cli(args) {
-  const { stdout } = await run(join(rootDir, 'bin', 'botmux'), args, {
+  const { stdout } = await run(botmux(), args, {
     timeout: 6000, maxBuffer: 32 * 1024 * 1024, encoding: 'utf8',
   })
   return stdout

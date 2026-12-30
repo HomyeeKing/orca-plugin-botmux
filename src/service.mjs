@@ -1,8 +1,7 @@
+import {botmux} from './cli.mjs'
 import {avatar} from './avatar.mjs'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
-import {homedir} from 'node:os'
-import {join} from 'node:path'
 import {createHash} from 'node:crypto'
 import {history,modelInfo} from './history.mjs'
 import {deliveries} from './delivery.mjs'
@@ -20,8 +19,9 @@ const run = promisify(execFile)
  * @param {...string} args
  */
 async function query(...args) {
+  const executable=botmux()
   try {
-    const {stdout} = await run(join(homedir(),'.botmux/bin/botmux'),args,{timeout:['quoted','history'].includes(args[0])?60000:6000,maxBuffer:32*1024*1024})
+    const {stdout} = await run(executable,args,{timeout:['quoted','history'].includes(args[0])?60000:6000,maxBuffer:32*1024*1024})
     return JSON.parse(stdout)
   } catch {
     throw Error('BotMux '+args[0]+' 查询失败，请检查 CLI 和 daemon 状态。')

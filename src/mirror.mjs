@@ -1,6 +1,5 @@
+import {botmux} from './cli.mjs'
 import {execFile} from 'node:child_process'
-import {homedir} from 'node:os'
-import {join} from 'node:path'
 
 /** @typedef {{larkAppId:string,chatId:string,rootMessageId?:string,scope?:string,chatType:string,currentReplyTarget?:{rootMessageId?:string}}} Topic */
 /** @param {Topic} s @param {{rootMessageId?:string,chatType?:string,scope?:string}} live */
@@ -13,7 +12,7 @@ export function topicMatches(s,live){
 /** @param {string[]} args @param {string} body @returns {Promise<string>} */
 export function runPost(args,body){
   return new Promise((resolve,reject)=>{
-    const proc=execFile(join(homedir(),'.botmux/bin/botmux'),args,
+    const proc=execFile(botmux(),args,
       {timeout:12000,maxBuffer:65536,encoding:'utf8'},(error,out)=>error?reject(error):resolve(out))
     proc.stdin?.on('error',reject)
     proc.stdin?.end(body)
