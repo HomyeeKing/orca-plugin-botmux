@@ -1,5 +1,7 @@
 # BotMux Chat for Orca
 
+[Website & demo](https://homyeeking.github.io/orca-plugin-botmux/) · [Install](https://homyeeking.github.io/orca-plugin-botmux/#install)
+
 Find BotMux conversations by bot or status and continue a live Codex session from Orca’s right sidebar. The panel uses Chinese labels.
 
 <p align="center">
