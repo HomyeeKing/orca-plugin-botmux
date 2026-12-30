@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0e12">
+<title>BotMux Chat for Orca</title>
+<meta name="description" content="Continue existing BotMux conversations in Orca’s sidebar. Create Feishu or independent sessions, work locally or over SSH, and keep your Codex context.">
+<meta property="og:title" content="BotMux Chat for Orca">
+<meta property="og:description" content="Your BotMux conversations, right in Orca.">
+<meta property="og:image" content="https://homyeeking.github.io/orca-plugin-botmux/assets/cover.jpg">
+<link rel="icon" href="assets/bot.svg">
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+</head>
+<body id="top">
+<svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+ <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"/></symbol>
+ <symbol id="play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8Z" fill="currentColor"/></symbol>
+ <symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></symbol>
+ <symbol id="earth" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+</svg>
+<header><nav class="wrap">
+<a href="#top" class="brand"><img src="assets/bot.svg" alt="" width="36" height="36">BotMux Chat</a>
+<a href="#tour" data-zh="功能">Features</a>
+<a href="#install" data-zh="安装">Install</a>
+<a class="git" href="https://github.com/HomyeeKing/orca-plugin-botmux">GitHub <svg><use href="#arrow"/></svg></a>
+<button id="lang" type="button"><svg><use href="#earth"/></svg><span>中文</span></button>
+</nav></header>
+<main>
+<section class="hero">
+<canvas id="waves" aria-hidden="true"></canvas>
+<div class="wrap lead">
+<div class="intro">
+<div class="eyebrow"><i></i><span data-zh="ORCA 桌面插件">ORCA DESKTOP PLUGIN</span></div>
+<h1>BotMux Chat<br><em>for Orca</em><span>.</span></h1>
+<p data-zh="在 Orca 侧栏找到原来的 BotMux 会话，带着上下文继续聊。无论会话在本机还是 SSH 远程主机上，都不用切换窗口。">Continue your BotMux sessions in Orca’s sidebar. Keep your Codex context, locally or over SSH.</p>
+<div class="actions">
+<a class="primary" href="#install"><span data-zh="安装插件">Install plugin</span><svg><use href="#down"/></svg></a>
+<button id="watch"><svg><use href="#play"/></svg><span data-zh="观看演示">Watch demo</span><small>0:24</small></button>
+</div>
+</div>
+<figure class="product">
+<div class="window">
+<div class="bar"><b></b><b></b><b></b><span>Orca</span></div>
+<img id="screen" src="assets/list.png" alt="BotMux session list grouped by bot" width="870" height="1156" fetchpriority="high">
+</div>
+<figcaption><button id="prev" aria-label="Previous screenshot">←</button><span id="counter">01 / 05</span><span id="caption"></span><button id="next" aria-label="Next screenshot">→</button></figcaption>
+</figure></div>
+</section>
+<section class="wrap section" id="tour">
+<div class="eyebrow" data-zh="功能一览">FEATURES</div>
+<h2 data-zh="从新建到完成">From first message to done</h2>
+<div class="features">
+<article><svg viewBox="0 0 32 32"><path d="M4 6h24v16H16l-7 5v-5H4zM11 14h10m-5-5v10"/></svg>
+<h3 data-zh="选择聊天方式">Choose where to chat</h3><p data-zh="点机器人旁的加号，默认新建飞书私聊话题。想单独聊时，选择独立会话，内容不会发到飞书。">Start a private Feishu topic with a bot, or choose an independent session to keep the conversation out of Feishu.</p></article>
+<article><svg viewBox="0 0 32 32"><path d="M4 12a12 12 0 1 1 1 10M4 4v8h8M16 9v8l5 3"/></svg>
+<h3 data-zh="延续原会话">Keep your context</h3><p data-zh="查看历史消息、Markdown 和代码块。需要时开启提问同步，由原机器人把正文发回飞书话题。">Read earlier messages and code blocks, then reply in the same session. Turn on prompt sync to post your question in the original Feishu topic.</p></article>
+<article><svg viewBox="0 0 32 32"><rect x="4" y="4" width="24" height="24" rx="7"/><path d="m10 16 4 4 9-9"/></svg>
+<h3 data-zh="整理会话">Tidy up your list</h3><p data-zh="按机器人或标题搜索。悬停改名，勾选已完成。完成标记保存在本机，不会停止 Agent，随时可恢复。">Search by bot or title. Hover to rename a session or mark it complete. Restore it anytime. Your agent keeps running.</p></article>
+</div>
+</section>
+<section id="install"><div class="wrap section setup">
+<div><div class="eyebrow" data-zh="快速安装">INSTALL</div>
+<h2 data-zh="把 BotMux 加到 Orca">Add it to Orca</h2>
+<p data-zh="需要 Orca 1.4.291 或更高版本、Node.js 22 和正在运行的 BotMux Dashboard。插件界面为中文。">Requires Orca 1.4.291 or later, Node.js 22 and a running BotMux Dashboard. The plugin interface is in Chinese.</p>
+<a class="link" href="https://github.com/HomyeeKing/orca-plugin-botmux#connect-over-ssh-optional"><span data-zh="配置 SSH 远程主机">Set up SSH</span><svg><use href="#arrow"/></svg></a>
+</div>
+<div>
+<div class="terminal">
+<div class="modes"><button id="agent" aria-pressed="true" data-zh="安装提示词">Agent prompt</button><button id="cli" aria-pressed="false" data-zh="命令行">CLI</button></div>
+<pre id="snippet" tabindex="0"></pre>
+<button id="copyBtn"><svg><use href="#copy"/></svg><span aria-live="polite"></span></button></div>
+<p class="note" data-zh="批准前请核对来源与权限。插件以当前系统账户的权限运行 Node.js。">Review access before approving. The plugin runs Node.js with your account’s permissions.</p>
+</div></div></section>
+</main>
+<footer class="wrap"><span>BotMux Chat for Orca</span><a href="https://github.com/HomyeeKing/orca-plugin-botmux/issues" data-zh="反馈问题">Report an issue</a><a href="https://github.com/HomyeeKing/orca-plugin-botmux">GitHub ↗</a></footer>
+<dialog id="demo" aria-label="BotMux Chat demo"><button id="close" aria-label="Close">×</button><video controls playsinline preload="none" poster="assets/cover.jpg" src="assets/demo.mp4"></video><p data-zh="演示使用虚构会话数据">Demo uses fictional conversations.</p></dialog>
+</body></html>
