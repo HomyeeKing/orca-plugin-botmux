@@ -48,3 +48,9 @@ Click the robot icon in the right sidebar. Select a session and press **Enter** 
 - **On** — The bot posts your prompt in the original Feishu topic before sending it to the agent. Group members can see it.
 
 In group chats, sync turns off after each successful send.
+
+## Mobile
+
+Continue the same conversation in the original Feishu topic on your phone. The plugin panel runs in Orca desktop.
+
+[Development guide](AGENTS.md)
